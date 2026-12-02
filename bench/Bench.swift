@@ -153,50 +153,70 @@ struct Bench {
     static func fmt(_ value: Double) -> String { String(format: "%.9f", value) }
 
     /// Zoom and cursor timeline construction for a one-hour recording, then 60 fps sampling.
+    /// Only production calls are timed; formatting the golden output happens afterwards.
     static func timelines(output: URL) throws -> Double {
         let duration = 3600.0
         let pointerCapture = capture(duration: duration)
         let clips = RecordingClipTimeline.full(sourceDuration: duration)
+        let steps = Int(duration * 60)
+        var viewportFrames: [ViewportFrame] = []
+        var cursorFrames: [PointerFrame?] = []
+        viewportFrames.reserveCapacity(steps)
+        cursorFrames.reserveCapacity(steps)
         let start = Date()
         let cues = ZoomCueSynthesizer.cues(from: pointerCapture, duration: duration)
         let viewport = ViewportTimeline.build(cues: cues, capture: pointerCapture, clipTimeline: clips)
         let pointer = PointerTimeline.build(capture: pointerCapture, duration: duration, clipTimeline: clips)
-        var lines = ["cues=\(cues.count)"]
-        lines.reserveCapacity(Int(duration * 60) + 1)
-        for step in 0..<Int(duration * 60) {
+        for step in 0..<steps {
             let time = Double(step) / 60
-            let frame = viewport.frame(at: time)
+            viewportFrames.append(viewport.frame(at: time))
+            cursorFrames.append(pointer.frame(at: time))
+        }
+        let seconds = Date().timeIntervalSince(start)
+        var lines = ["cues=\(cues.count)"]
+        lines.reserveCapacity(steps + 1)
+        for step in 0..<steps {
+            let frame = viewportFrames[step]
             var line = "\(fmt(frame.magnification)) \(fmt(frame.anchor.x)) \(fmt(frame.anchor.y))"
-            if let cursor = pointer.frame(at: time) {
+            if let cursor = cursorFrames[step] {
                 line += " \(fmt(cursor.location.x)) \(fmt(cursor.location.y)) \(fmt(cursor.magnification)) \(fmt(cursor.opacity))"
             }
             lines.append(line)
         }
-        let seconds = Date().timeIntervalSince(start)
         try (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("timelines.txt"), atomically: true, encoding: .utf8)
         return seconds
     }
 
     /// 3D auto scenes over many durations, then pose, defocus and projection sampling.
+    /// Only production calls are timed; formatting the golden output happens afterwards.
     static func scene3D(output: URL) throws -> Double {
+        var scenes: [(duration: Double, shots: Int, samples: [(CGPoint, Recording3DBlur)])] = []
+        scenes.reserveCapacity(400)
         let start = Date()
-        var lines: [String] = []
         for index in 1...400 {
             let duration = Double(index) * 0.75
             let cuts = stride(from: 1.3, to: duration, by: 4.1).map { $0 }
             let count = Recording3DTimeline.maximumAutoShots(duration: duration)
             let shots = Recording3DTimeline.autoScene(count: count, duration: duration, clipCuts: cuts)
             let timeline = Recording3DTimeline(shots: shots, duration: duration)
-            lines.append("d=\(fmt(duration)) shots=\(shots.count)")
+            var samples: [(CGPoint, Recording3DBlur)] = []
+            samples.reserveCapacity(200)
             for step in 0..<200 {
                 let time = duration * Double(step) / 200
                 let pose = timeline.pose(at: time)
                 let point = pose.project(CGPoint(x: 0.3, y: 0.7), in: CGSize(width: 1920, height: 1080))
-                let blur = timeline.defocus(at: time)
+                samples.append((point, timeline.defocus(at: time)))
+            }
+            scenes.append((duration, shots.count, samples))
+        }
+        let seconds = Date().timeIntervalSince(start)
+        var lines: [String] = []
+        for scene in scenes {
+            lines.append("d=\(fmt(scene.duration)) shots=\(scene.shots)")
+            for (point, blur) in scene.samples {
                 lines.append("\(fmt(point.x)) \(fmt(point.y)) \(blur)")
             }
         }
-        let seconds = Date().timeIntervalSince(start)
         try (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("scene3d.txt"), atomically: true, encoding: .utf8)
         return seconds
     }
