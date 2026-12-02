@@ -11,6 +11,12 @@ extension AnnotationEditorModel {
         AnnotationBackgroundLayout.make(contentSize: imageSize, settings: backgroundSettings).canvasSize
     }
 
+    /// Fill overflows a fixed-size canvas, so the stage clips to it; cropping
+    /// still shows the whole image so every crop handle stays reachable.
+    var clipsToFixedCanvas: Bool {
+        backgroundSettings.fixedCanvasSize != nil && !isCropping
+    }
+
     /// Scale at which the canvas is shown at its "actual" (100%) size: 1 image
     /// pixel maps to 1 logical point divided by the backing scale factor.
     var pixelToPointScale: CGFloat {

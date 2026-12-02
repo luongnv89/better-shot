@@ -111,7 +111,7 @@ struct AnnotationCanvas: View {
                     clipCorners: clipCorners,
                     displayedImage: displayedImage,
                     projection: projection,
-                    clipsForegroundToCanvas: effectiveCamera.hasEffect || usesSceneBlur,
+                    clipsForegroundToCanvas: effectiveCamera.hasEffect || usesSceneBlur || model.clipsToFixedCanvas,
                     sceneBlurSettings: usesSceneBlur
                         ? model.backgroundSettings.progressiveBlur
                         : nil,

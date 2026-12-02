@@ -236,6 +236,8 @@ struct AnnotationSceneSettleResult {
 /// Renders the exact export composition at display resolution for the settled
 /// scene preview. The background layout and blur geometry are proportional to
 /// their extent, so this matches the full-resolution export apart from scale.
+/// A fixed-size canvas is in output pixels rather than screenshot pixels, so it
+/// shrinks by the canvas's own on-screen factor to keep that proportion.
 nonisolated enum AnnotationScenePreviewRenderer {
     static func render(
         source: CGImage,
@@ -248,10 +250,23 @@ nonisolated enum AnnotationScenePreviewRenderer {
         let contentImage = scale < 1
             ? try downscaled(source, scale: scale, colorSpace: colorSpace)
             : source
+        var previewSettings = settings
+        if let target = settings.fixedCanvasSize {
+            let exportLayout = AnnotationBackgroundLayout.make(
+                contentSize: CGSize(width: source.width, height: source.height),
+                settings: settings
+            )
+            let canvasScale = min(1, contentPixelWidth / max(1, exportLayout.imageRect.width))
+            previewSettings.fixedCanvasSize = AnnotationCanvasSize(
+                width: Int((CGFloat(target.width) * canvasScale).rounded()),
+                height: Int((CGFloat(target.height) * canvasScale).rounded()),
+                scaling: target.scaling
+            )
+        }
 
         return try AnnotationBackgroundRenderer.compose(
             contentImage: contentImage,
-            settings: settings,
+            settings: previewSettings,
             colorSpace: colorSpace,
             foregroundOverlay: { context, layout, imageRect, imageClipPath in
                 AnnotationRenderer.drawAnnotations(
