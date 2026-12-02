@@ -2081,7 +2081,6 @@ private struct StudioTimelineScale: Equatable {
     var pointsPerSecond: CGFloat { viewportWidth / max(visibleSeconds, 0.001) }
     var secondsPerPoint: Double { 1 / max(Double(pointsPerSecond), 0.001) }
     var contentWidth: CGFloat { max(viewportWidth, CGFloat(duration) * pointsPerSecond) }
-    var isScrollable: Bool { duration > visibleSeconds }
     func x(for time: Double) -> CGFloat { CGFloat(min(max(time, 0), duration)) * pointsPerSecond }
     func time(forX x: CGFloat) -> Double { min(max(Double(x) * secondsPerPoint, 0), duration) }
     func visibleRange(scrollX: CGFloat) -> ClosedRange<Double> {

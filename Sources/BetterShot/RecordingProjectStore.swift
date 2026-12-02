@@ -45,15 +45,6 @@ final class RecordingProjectStore {
     /// most sessions never open the Recordings menu.
     private init() {}
 
-    var totalSizeOnDisk: Int64 {
-        projects.reduce(0) { $0 + $1.sizeOnDisk }
-    }
-
-    /// The Recordings menu shows only a handful; the rest live in the window.
-    var recentProjects: [RecordingProjectSummary] {
-        Array(projects.prefix(8))
-    }
-
     func reload() {
         projects = RecordingSessionStore.allSessions()
             .map(Self.summarize)
@@ -199,10 +190,6 @@ final class StudioProjectRegistry {
 
     func unregister(_ model: RecordingStudioModel) {
         models.removeValue(forKey: ObjectIdentifier(model))
-    }
-
-    var unsavedProjectCount: Int {
-        models.values.compactMap(\.model).filter(\.hasUnsavedChanges).count
     }
 
     /// Called before the app goes away. The autosave is debounced, so without

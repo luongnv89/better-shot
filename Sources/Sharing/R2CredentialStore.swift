@@ -83,8 +83,6 @@ final class R2CredentialStore {
         case stored
         case empty
         case blocked(OSStatus)
-
-        var isBlocked: Bool { if case .blocked = self { return true } else { return false } }
     }
 
     var accountID: String {

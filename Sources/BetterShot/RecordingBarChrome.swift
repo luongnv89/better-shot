@@ -18,7 +18,6 @@ enum BarMetrics {
     static let height: CGFloat = 64
     static let recordingHeight: CGFloat = 38
     static let cornerRadius: CGFloat = 16
-    static let itemSpacing: CGFloat = 2
     static let horizontalPadding: CGFloat = 6
 
     /// Transparent slack around the bar so its shadow
@@ -57,7 +56,6 @@ enum BarMetrics {
     /// the pointer resting on a target rather than as a second control state -
     /// the toggles already use tint for on/off.
     static let hoverFill = Color(nsColor: .labelColor).opacity(0.11)
-    static let hoverDiameter: CGFloat = 32
 
     /// The morph between modes. Enough travel to read as one bar changing
     /// shape rather than two bars swapping.

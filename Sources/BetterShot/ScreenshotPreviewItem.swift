@@ -15,7 +15,6 @@ struct ScreenshotPreviewItem: Identifiable, Equatable {
     var url: URL
     var previewImage: NSImage
     var kind: PreviewMediaKind = .image
-    var autoSavedURL: URL?
 
     static func == (lhs: ScreenshotPreviewItem, rhs: ScreenshotPreviewItem) -> Bool {
         lhs.id == rhs.id

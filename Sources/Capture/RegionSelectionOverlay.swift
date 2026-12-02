@@ -20,25 +20,6 @@ final class RegionSelectionOverlay {
     private var controlScreen: NSScreen?
     private var onControlSelection: ((RegionSelectionOutcome) -> Void)?
 
-    func beginControlDrag(at point: CGPoint, completion: @escaping (RegionSelectionOutcome) -> Void) {
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) else { completion(.cancelled); return }
-        controlScreen = screen
-        onControlSelection = completion
-        allowsWindowSelection = false
-        showOverlays()
-        selectionViews.first?.beginDrag(at: CGPoint(x: point.x - screen.frame.minX, y: point.y - screen.frame.minY))
-    }
-
-    func updateControlDrag(at point: CGPoint, ended: Bool = false) {
-        guard let screen = controlScreen else { return }
-        let local = CGPoint(x: min(max(point.x - screen.frame.minX, 0), screen.frame.width),
-                            y: min(max(point.y - screen.frame.minY, 0), screen.frame.height))
-        if ended { selectionViews.first?.endDrag(at: local) }
-        else { selectionViews.first?.updateDrag(at: local) }
-    }
-
-    func cancelControlDrag() { if controlScreen != nil { finish(.cancelled) } }
-
     private var overlayWindows: [NSWindow] = []
     private var selectionViews: [SelectionView] = []
     private var continuation: CheckedContinuation<RegionSelectionOutcome, Never>?
