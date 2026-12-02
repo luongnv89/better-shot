@@ -315,12 +315,6 @@ final class AnnotationEditorModel {
         return engine.hitShape(at: engine.screenToPage(Vec(location)))
     }
 
-    /// Whether a selection handle sits under the pointer, so the canvas can show a resize cursor.
-    func hoveredHandle(at location: CGPoint, imageFrame: CGRect) -> AnnoSelectionHandle? {
-        updateViewport(imageFrame: imageFrame)
-        return engine.handle(at: Vec(location))
-    }
-
     func containsInteractionPoint(_ location: CGPoint, imageFrame: CGRect, boundaryFrame: CGRect) -> Bool {
         boundaryFrame.contains(location)
     }
@@ -416,16 +410,8 @@ final class AnnotationEditorModel {
         engine.selectAll()
     }
 
-    func nudgeSelection(dx: CGFloat, dy: CGFloat) {
-        engine.nudgeSelected(dx: Double(dx), dy: Double(dy))
-    }
-
     func commitTextEditing() {
         engine.stopEditingText()
-    }
-
-    func setText(_ text: String, for id: AnnoShapeID) {
-        engine.updateEditingText(id, to: text)
     }
 
     var canUndo: Bool {
@@ -684,11 +670,6 @@ extension AnnotationEditorModel {
     private var isCropCenterResizeModifierPressed: Bool {
         let flags = NSEvent.modifierFlags
         return flags.contains(.option) || (flags.contains(.command) && flags.contains(.shift))
-    }
-
-    func moveCrop(byNormalized delta: CGSize) {
-        guard isCropping else { return }
-        cropRect = CropRectEditor.move(cropRect, by: delta)
     }
 
     /// Bake the crop into a new full-resolution base image, move the shapes with it, and exit crop
