@@ -203,24 +203,9 @@ enum AppPreferences {
         set { UserDefaults.standard.set(newValue, forKey: recordingCaptureKeystrokesKey) }
     }
 
-    static var recordingCaptureMicrophone: Bool {
-        get { UserDefaults.standard.object(forKey: recordingCaptureMicrophoneKey) as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: recordingCaptureMicrophoneKey) }
-    }
-
     static var recordingStartDelaySeconds: Int {
         get { UserDefaults.standard.integer(forKey: recordingStartDelaySecondsKey) }
         set { UserDefaults.standard.set(newValue, forKey: recordingStartDelaySecondsKey) }
-    }
-
-    static var recordingShowCamera: Bool {
-        get { UserDefaults.standard.object(forKey: recordingShowCameraKey) as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: recordingShowCameraKey) }
-    }
-
-    static var recordingCameraSize: Int {
-        get { UserDefaults.standard.object(forKey: recordingCameraSizeKey) as? Int ?? 200 }
-        set { UserDefaults.standard.set(newValue, forKey: recordingCameraSizeKey) }
     }
 
     static var recordingCameraDeviceID: String? {
