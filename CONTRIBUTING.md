@@ -263,6 +263,20 @@ fixed pointer regions (50% by 70% of the zoomed view) instead of raw samples.
 Instant cues snap within 0.1 seconds of their boundaries. `checkZoomCamera`
 in the export integration run covers these rules against production code.
 
+The image editor's canvas comes from `AnnotationBackgroundLayout.make`, which the
+canvas, zoom, settled scene preview, and export all use. An aspect ratio grows the
+canvas around the native-size screenshot. A fixed size (`AnnotationCanvasSize`, with
+the App Store table in `AnnotationCanvasSizePreset`) makes the canvas exactly that many
+pixels (1 to 8192 per side) and resamples the card by the layout's `contentScale`: Fit
+stays inside the padding, and Fill covers the canvas, ignores padding, and drops
+corner rounding. `StoredBackground`
+keeps it in the optional `canvasWidth`, `canvasHeight`, and `canvasScaling` fields, which
+are omitted when no size is set, so older documents and their export cache keys are
+unchanged. [AnnotationCanvasSizeCheck.swift](Tests/AnnotationCanvasSizeCheck.swift) keeps
+the earlier ratio layout as an oracle, and
+[CanvasSizeIntegration.swift](Tests/CanvasSizeIntegration.swift) checks exported pixel
+sizes through the production renderer.
+
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
 saved project must not overwrite those defaults. No Background retains framing
@@ -435,6 +449,7 @@ with `make test` when production code changes.
 | Live scroll capture, automatic page-end detection, and ordered pixels (requires existing Screen Recording and Accessibility permissions) | `BETTERSHOT_CHECK_SCROLL_CAPTURE=1 bash Tests/run-exports.sh` |
 | Interactive native window selection, pixels, staging, preview, and Escape (requires existing Screen Recording permission) | `BETTERSHOT_CHECK_WINDOW_CAPTURE=1 bash Tests/run-exports.sh` |
 | Screenshot Copy/Save and private storage | `BETTERSHOT_CHECK_SCREENSHOT_SAVING=1 bash Tests/run-exports.sh` |
+| Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |
