@@ -1,0 +1,10 @@
+# SwiftLint configuration. Default rules; existing findings live in
+# swiftlint-baseline.json so only new violations are reported.
+included:
+  - Sources
+  - Tests
+excluded:
+  - .build
+  - Tests/Fixtures
+  - bench
+  - scripts

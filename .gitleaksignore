@@ -1,0 +1,10 @@
+# gitleaks false positives reviewed on 2026-12-02: UserDefaults key names,
+# a synthetic token in the redaction test, and SigV4 test-vector signing keys.
+Sources/Services/ShortcutService.swift:generic-api-key:165
+Sources/Services/ShortcutService.swift:generic-api-key:176
+Tests/R2EndpointCheck.swift:generic-api-key:71
+Tests/R2SigV4Check.swift:generic-api-key:119
+Tests/R2SigV4Check.swift:generic-api-key:71
+Tests/R2UploadToggleCheck.swift:generic-api-key:18
+Tests/SmartRedactionCheck.swift:github-pat:20
+swiftlint-baseline.json:github-pat:1
