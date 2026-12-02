@@ -8,6 +8,10 @@ source of instructions for coding agents; `CLAUDE.md` imports it.
 For maintainer tasks, push completed changes directly to `main`; do not create
 a PR unless explicitly requested.
 
+This clone is the fork `luongnv89/better-shot` (`origin`). Never push to, open a
+PR against, or create an issue on upstream `KartikLabhshetwar/better-shot` unless
+explicitly asked. Pass `--repo luongnv89/better-shot` to `gh` commands that write.
+
 ## Stack and scope
 
 - The macOS app in `Sources/` uses SwiftUI, AppKit, CoreGraphics, AVFoundation,
@@ -202,3 +206,11 @@ balanced and body text readable without arbitrary letter spacing. Use
 `motion/react` only when animation is requested; animate opacity/transforms,
 respect reduced motion, and avoid layout or backdrop-filter animation. Do not
 add effects solely for decoration or copy website branding into native app assets.
+
+## Token Efficiency
+- Never re-read files you just wrote or edited. You know the contents.
+- Never re-run commands to "verify" unless the outcome was uncertain.
+- Don't echo back large blocks of code or file contents unless asked.
+- Batch related edits into single operations. Don't make 5 edits when 1 handles it.
+- Report results and blockers plainly.
+- If a task needs 1 tool call, don't use 3.
