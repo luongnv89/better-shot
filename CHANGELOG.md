@@ -5,6 +5,12 @@ All notable changes to Better Shot will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Show BetterShot from any app.** Assign a shortcut to Show BetterShot in Settings > Shortcuts > General to bring BetterShot forward: it restores your most recent editor, Recording Studio, Media Gallery, or Settings window, or opens Settings when none is open. It has no shortcut until you set one, and your existing shortcuts are unchanged.
+
 ## [0.5.9] - 2026-10-11
 
 ### Added

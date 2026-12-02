@@ -81,7 +81,8 @@ Original captures and source recordings are never modified.
 | OCR text scan | `⌘⇧O` |
 | Color picker | `⌘⇧C` |
 
-Change shortcuts in **Settings > Shortcuts**. New installs save screenshots to the
+Change shortcuts in **Settings > Shortcuts**, where you can also assign one to
+**Show BetterShot** to bring the app forward from anywhere. New installs save screenshots to the
 Desktop; change the folder, file names, or automatic saving in
 **Settings > General > Saving**.
 
