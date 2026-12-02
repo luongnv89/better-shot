@@ -97,22 +97,6 @@ Run these from the repository root:
 running app. `make lint` can display compiler diagnostics, but its recipe can
 mask a failed build; use a real build or `make test` as the gate.
 
-### Website development
-
-[bettershot-landing/](bettershot-landing/) is a separate Next.js/React/Tailwind
-project. It is not part of the native app build. With Node.js and pnpm installed:
-
-```bash
-cd bettershot-landing
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Before submitting website changes, run `pnpm lint` and `pnpm build` from that
-directory. Follow the website rules in [AGENTS.md](AGENTS.md), including use of
-existing Tailwind tokens, `cn`, and installed Radix components. Website-only
-changes do not need README or changelog edits unless explicitly requested.
-
 ## Code map
 
 | Location | Start here for |
@@ -129,7 +113,6 @@ changes do not need README or changelog edits unless explicitly requested.
 | [Sources/BetterShot/](Sources/BetterShot/) | Image editor, recording, video studio, and rendering |
 | [Resources/](Resources/) | App/menu icons, backgrounds, entitlements, and onboarding media |
 | [Tests/](Tests/) | Standalone regression checks and integration programs |
-| [bettershot-landing/](bettershot-landing/) | Website and public share viewer |
 
 Inside `Sources/BetterShot/`, look for `Anno*` and `Annotation*` files for image
 editing, `Recording*` for video capture and editing, and `Teleprompter*` for the
@@ -515,14 +498,14 @@ Maintainer tasks go directly to `main` unless a PR is explicitly requested.
 Before submitting:
 
 - Explain the concrete problem and resulting behavior; link the relevant issue.
-- Run checks appropriate to the change: `make test` for native logic/rendering,
-  and `pnpm lint` plus `pnpm build` for the website. For documentation-only edits,
+- Run checks appropriate to the change: `make test` for native logic/rendering.
+  For documentation-only edits,
   verify commands and links against the repository; no native rebuild is needed.
 - Include screenshots for UI changes and name the appearances, window sizes,
   and interactions actually tested. Report failures or gaps honestly.
 - Update user and contributor documentation when behavior or workflows change,
   and add a changelog entry when appropriate. Preserve historical entries and
-  contributor credit. Website-only work follows the documentation exception above.
+  contributor credit.
 - Review the diff for unrelated edits, personal signing identities, credentials,
   generated build output, and local configuration.
 

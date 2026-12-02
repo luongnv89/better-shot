@@ -35,15 +35,5 @@ else
     failed=1
 fi
 
-if command -v node >/dev/null 2>&1 && [ -f bettershot-landing/scripts/share-check.mts ]; then
-    if (cd bettershot-landing && node scripts/share-check.mts) >"$out/ShareOriginCheck.run" 2>&1; then
-        echo "PASS ShareOriginCheck: $(tail -1 "$out/ShareOriginCheck.run")"
-    else
-        echo "FAIL (run) ShareOriginCheck"
-        cat "$out/ShareOriginCheck.run"
-        failed=1
-    fi
-fi
-
 rm -rf "$out"
 exit $failed

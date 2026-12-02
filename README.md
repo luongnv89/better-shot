@@ -30,7 +30,7 @@
 BetterShot is a free, open-source Mac app for screenshots, screen recordings,
 and image and video editing. No account or subscription.
 
-![BetterShot image editor with editable annotations and background controls](bettershot-landing/public/features/screenshot-editor-dark.webp)
+![BetterShot image editor with editable annotations and background controls](docs/images/screenshot-editor-dark.webp)
 
 ## Install
 
@@ -60,7 +60,7 @@ Original captures and source recordings are never modified.
 <details>
 <summary>See the video editor</summary>
 
-![BetterShot video editor with zoom controls, a clip timeline, and cut markers](bettershot-landing/public/features/video-editor-dark.webp)
+![BetterShot video editor with zoom controls, a clip timeline, and cut markers](docs/images/video-editor-dark.webp)
 
 </details>
 
