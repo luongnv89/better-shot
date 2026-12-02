@@ -175,13 +175,6 @@ extension View {
 // MARK: - Sheet Style
 
 extension View {
-    /// Applies a consistent frosted-glass sheet presentation style.
-    func bettershotSheetStyle() -> some View {
-        self
-            .presentationCornerRadius(12)
-            .presentationBackground(.thinMaterial)
-            .presentationBackgroundInteraction(.enabled)
-    }
 }
 
 // MARK: - Window Accessor
@@ -239,15 +232,6 @@ extension View {
             scrollEdgeEffectStyle(.soft, for: .all)
         } else {
             self
-        }
-    }
-
-    @ViewBuilder
-    func safeAreaBarIfAvailable(edge: VerticalEdge, @ViewBuilder content: () -> some View) -> some View {
-        if #available(macOS 26.0, *) {
-            safeAreaBar(edge: edge, content: content)
-        } else {
-            safeAreaInset(edge: edge, content: content)
         }
     }
 

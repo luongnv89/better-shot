@@ -21,10 +21,7 @@ enum AppPreferences {
     private static let openEditorAfterCaptureKey = "bs_openEditorAfterCapture"
     private static let keepInDeckUntilSavedKey = "bs_keepInDeckUntilSaved"
     private static let historyRetentionKey = "bs_historyRetentionLimit"
-    private static let recordingCaptureMicrophoneKey = "bs_recordingCaptureMicrophone"
     private static let recordingStartDelaySecondsKey = "bs_recordingStartDelaySeconds"
-    private static let recordingShowCameraKey = "bs_recordingShowCamera"
-    private static let recordingCameraSizeKey = "bs_recordingCameraSize"
     private static let recordingCameraDeviceIDKey = "bs_recordingCameraDeviceID"
     private static let recordingMicrophoneDeviceIDKey = "bs_recordingMicrophoneDeviceID"
     private static let lastRegionRectKey = "bs_lastRegionRect"
@@ -203,24 +200,9 @@ enum AppPreferences {
         set { UserDefaults.standard.set(newValue, forKey: recordingCaptureKeystrokesKey) }
     }
 
-    static var recordingCaptureMicrophone: Bool {
-        get { UserDefaults.standard.object(forKey: recordingCaptureMicrophoneKey) as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: recordingCaptureMicrophoneKey) }
-    }
-
     static var recordingStartDelaySeconds: Int {
         get { UserDefaults.standard.integer(forKey: recordingStartDelaySecondsKey) }
         set { UserDefaults.standard.set(newValue, forKey: recordingStartDelaySecondsKey) }
-    }
-
-    static var recordingShowCamera: Bool {
-        get { UserDefaults.standard.object(forKey: recordingShowCameraKey) as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: recordingShowCameraKey) }
-    }
-
-    static var recordingCameraSize: Int {
-        get { UserDefaults.standard.object(forKey: recordingCameraSizeKey) as? Int ?? 200 }
-        set { UserDefaults.standard.set(newValue, forKey: recordingCameraSizeKey) }
     }
 
     static var recordingCameraDeviceID: String? {

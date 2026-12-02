@@ -320,16 +320,6 @@ struct InspectorRow<Content: View>: View {
     }
 }
 
-/// Hairline divider between sections, matching the panel inset.
-struct InspectorSectionDivider: View {
-    var body: some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor).opacity(0.45))
-            .frame(height: 0.5)
-            .padding(.horizontal, InspectorMetrics.horizontalPadding)
-    }
-}
-
 // MARK: - Segmented control
 
 /// One unified segmented control used for every segmented picker in the panel.

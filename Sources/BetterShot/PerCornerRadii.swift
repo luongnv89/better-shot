@@ -12,10 +12,6 @@ nonisolated struct PerCornerRadii: Equatable {
     let bottomLeft: CGFloat
     let bottomRight: CGFloat
 
-    var isUniform: Bool {
-        topLeft == topRight && topRight == bottomLeft && bottomLeft == bottomRight
-    }
-
     func outset(by amount: CGFloat) -> PerCornerRadii {
         PerCornerRadii(
             topLeft: topLeft > 0 ? topLeft + amount : 0,

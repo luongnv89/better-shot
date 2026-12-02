@@ -23,11 +23,6 @@ enum AnnoSelectionHandle: Equatable {
         }
     }
 
-    var isRotate: Bool {
-        if case .rotate = self { return true }
-        return false
-    }
-
     /// The point of the selection box that stays put while this handle is dragged, in 0...1.
     var anchor: Vec? {
         switch self {
@@ -307,18 +302,6 @@ final class AnnoEditor {
         document.delete(selectedIds)
         selectedIds.removeAll()
         stopEditingText()
-        notifyChanged()
-    }
-
-    func nudgeSelected(dx: Double, dy: Double) {
-        guard !selectedIds.isEmpty else { return }
-        markUndo()
-        for id in selectedIds {
-            document.update(id) { shape in
-                shape.x += dx
-                shape.y += dy
-            }
-        }
         notifyChanged()
     }
 

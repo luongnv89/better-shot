@@ -52,12 +52,6 @@ extension AnnotationEditorModel {
         return max(1, Int((resolvedZoomScale / pixelToPointScale * 100).rounded()))
     }
 
-    /// `true` when the zoomed content is larger than the viewport in either axis.
-    var canPan: Bool {
-        let scaled = scaledCanvasSize
-        return scaled.width > viewportSize.width + 0.5 || scaled.height > viewportSize.height + 0.5
-    }
-
     private var scaledCanvasSize: CGSize {
         let canvas = canvasPixelSize
         return CGSize(width: canvas.width * resolvedZoomScale, height: canvas.height * resolvedZoomScale)

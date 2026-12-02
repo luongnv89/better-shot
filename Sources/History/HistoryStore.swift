@@ -86,17 +86,6 @@ final class HistoryStore {
         return record
     }
 
-    func syncRecordingsFromDisk() {
-        RecordingProjectStore.shared.reload()
-        for project in RecordingProjectStore.shared.projects.reversed() {
-            referenceCapture(
-                at: project.session.screenURL,
-                kind: .recording,
-                filename: project.displayName
-            )
-        }
-    }
-
     private func insert(_ record: CaptureRecord) {
         records.insert(record, at: 0)
         trimToRetentionLimit()

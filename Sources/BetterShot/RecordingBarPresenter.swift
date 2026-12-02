@@ -161,11 +161,6 @@ final class RecordingBarPresenter {
         restoreFocus()
     }
 
-    func containsScreenPoint(_ point: CGPoint) -> Bool {
-        guard let barFrame, isVisible else { return false }
-        return barFrame.contains(point)
-    }
-
     // MARK: Geometry
 
     /// Where the bar currently sits on screen, so satellite windows (the

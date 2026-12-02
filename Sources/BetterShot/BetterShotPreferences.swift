@@ -13,11 +13,6 @@ enum BetterShotPreferences {
     static let autoSaveKey = "autoSaveScreenshots"
     static let saveButtonUsesFolderKey = "saveButtonUsesConfiguredFolder"
     static let autoCopyKey = "autoCopyScreenshotsToClipboard"
-    static let fullscreenHotkeyKey = "captureHotkey.fullscreen"
-    static let windowHotkeyKey = "captureHotkey.window"
-    static let areaHotkeyKey = "captureHotkey.area"
-    static let screenRecordingHotkeyKey = "captureHotkey.screenRecording"
-    static let playSoundsKey = "playSounds"
     static let showMenuBarIconKey = "showMenuBarIcon"
     static let includeAppWindowsInCapturesKey = "includeAppWindowsInCaptures"
     static let captureWindowShadowKey = "captureWindowShadow"
@@ -25,7 +20,6 @@ enum BetterShotPreferences {
     static let previewPositionKey = "previewPosition"
     static let previewAutoCloseSecondsKey = "previewAutoCloseSeconds"
     static let previewCloseAfterDraggingKey = "previewCloseAfterDragging"
-    static let overlayCardLayoutKey = "overlayCardLayout"
     static let lowResolutionEditorPreviewKey = "lowResolutionEditorPreview"
     static let trimFullscreenMenuBarKey = "trimFullscreenMenuBar"
     static let recordingCameraDeviceIDKey = "recordingCameraDeviceID"
@@ -46,10 +40,6 @@ enum BetterShotPreferences {
             return autoSave
         }
         return UserDefaults.standard.bool(forKey: saveButtonUsesFolderKey)
-    }
-    
-    static var autoCopy: Bool {
-        UserDefaults.standard.bool(forKey: autoCopyKey)
     }
     
     /// Format, quality, and destination all mirror the choices made in

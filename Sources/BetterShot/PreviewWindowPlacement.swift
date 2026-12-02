@@ -53,20 +53,6 @@ final class PreviewWindowPlacement {
         previewWindow.orderFrontRegardless()
     }
 
-    func showAboveActiveSpaceAfterOpening() {
-        showAboveActiveSpace()
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(60))
-            showAboveActiveSpace()
-        }
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(180))
-            showAboveActiveSpace()
-        }
-    }
-
     private func targetScreen() -> NSScreen? {
         ActiveDisplayResolver.screen(for: targetDisplayID)
             ?? ActiveDisplayResolver.activeScreen()

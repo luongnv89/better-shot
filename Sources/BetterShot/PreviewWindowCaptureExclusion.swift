@@ -31,14 +31,6 @@ final class PreviewWindowCaptureExclusion {
         applyCaptureVisibility(to: window)
     }
 
-    /// Applies a changed Settings value immediately to windows that already
-    /// exist, rather than waiting for them to be recreated.
-    func refreshRegisteredWindows() {
-        for window in registeredWindows.allObjects {
-            applyCaptureVisibility(to: window)
-        }
-    }
-
     /// Applies capture visibility to the overlay panel and wires it into the
     /// placement manager.
     ///
@@ -55,23 +47,5 @@ final class PreviewWindowCaptureExclusion {
 
     private func applyCaptureVisibility(to window: NSWindow) {
         window.sharingType = Self.includesAppWindowsInCaptures ? .readOnly : .none
-    }
-}
-
-struct PreviewWindowCaptureExclusionView: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        updateWindow(for: view)
-        return view
-    }
-    
-    func updateNSView(_ nsView: NSView, context: Context) {
-        updateWindow(for: nsView)
-    }
-    
-    private func updateWindow(for view: NSView) {
-        DispatchQueue.main.async {
-            PreviewWindowCaptureExclusion.shared.attach(window: view.window)
-        }
     }
 }

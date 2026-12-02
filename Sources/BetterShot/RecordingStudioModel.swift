@@ -653,11 +653,6 @@ final class RecordingStudioModel {
         )
     }
 
-    func splitClipAtHover() {
-        guard let timelineHoverTime else { return }
-        splitClip(at: timelineHoverTime)
-    }
-
     func deleteSelectedClip() {
         guard let selectedClipID,
               let deletedRange = clipTimeline.editorRange(for: selectedClipID),
@@ -1217,21 +1212,6 @@ final class RecordingStudioModel {
             bounds.upper
         )
         cues[index] = updated
-        replaceZoomCues(cues)
-    }
-
-    /// Slides a cue without changing its length. Unlike a resize, running into
-    /// a neighbor parks the block against it rather than squashing it.
-    func moveZoomCue(_ cue: ZoomCue) {
-        var cues = zoomCues
-        guard let index = cues.firstIndex(where: { $0.id == cue.id }) else { return }
-        let bounds = neighborBounds(forCueAt: index, in: cues)
-        let room = max(bounds.upper - bounds.lower, ZoomCue.minimumDuration)
-        let length = min(max(cue.duration, ZoomCue.minimumDuration), room)
-        var moved = sanitized(cue)
-        moved.start = min(max(cue.start, bounds.lower), max(bounds.lower, bounds.upper - length))
-        moved.end = min(moved.start + length, bounds.upper)
-        cues[index] = moved
         replaceZoomCues(cues)
     }
 
@@ -1935,10 +1915,6 @@ final class RecordingStudioModel {
     }
 
     // MARK: - Video crop
-
-    var hasVideoCrop: Bool {
-        !RecordingVideoCrop.isUnit(cropRect)
-    }
 
     var effectivePreviewCrop: CGRect {
         isCroppingVideo || isEditingMasks ? RecordingVideoCrop.unit : cropRect

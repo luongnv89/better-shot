@@ -158,10 +158,6 @@ final class ScreenshotHistoryStore {
 
     private(set) var items: [ScreenshotHistoryItem] = []
 
-    var recentItems: [ScreenshotHistoryItem] {
-        Array(items.prefix(5))
-    }
-
     private init() {
         load()
     }
@@ -500,17 +496,6 @@ final class ScreenshotHistoryStore {
             return
         }
         items[index].cloudURL = cloudURL
-        items[index].updatedAt = Date()
-        saveMetadata()
-    }
-
-    /// Clears a previously-set cloud URL, e.g. after deleting the upload from the cloud.
-    func clearCloudURL(for fileURL: URL) {
-        let standardized = fileURL.standardizedFileURL
-        guard let index = items.firstIndex(where: { $0.url.standardizedFileURL == standardized }) else {
-            return
-        }
-        items[index].cloudURL = nil
         items[index].updatedAt = Date()
         saveMetadata()
     }
