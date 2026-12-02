@@ -305,18 +305,6 @@ final class AnnoEditor {
         notifyChanged()
     }
 
-    func nudgeSelected(dx: Double, dy: Double) {
-        guard !selectedIds.isEmpty else { return }
-        markUndo()
-        for id in selectedIds {
-            document.update(id) { shape in
-                shape.x += dx
-                shape.y += dy
-            }
-        }
-        notifyChanged()
-    }
-
     /// Which selection handle, if any, is under a screen point. Handles are tested in screen space
     /// so they stay the same size to grab at every zoom level.
     func handle(at screenPoint: Vec) -> AnnoSelectionHandle? {
