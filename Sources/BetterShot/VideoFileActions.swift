@@ -28,33 +28,6 @@ enum VideoPreviewImageLoader {
 
         return NSImage(cgImage: cgImage, size: CGSize(width: cgImage.width, height: cgImage.height))
     }
-
-    static func placeholderImage() -> NSImage {
-        let size = CGSize(width: 520, height: 390)
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        NSColor.black.setFill()
-        NSBezierPath(rect: CGRect(origin: .zero, size: size)).fill()
-
-        if let symbol = NSImage(systemSymbolName: "video.fill", accessibilityDescription: nil) {
-            symbol.size = CGSize(width: 96, height: 96)
-            symbol.draw(
-                in: CGRect(
-                    x: (size.width - 96) / 2,
-                    y: (size.height - 96) / 2,
-                    width: 96,
-                    height: 96
-                ),
-                from: .zero,
-                operation: .sourceOver,
-                fraction: 0.85
-            )
-        }
-
-        image.unlockFocus()
-        return image
-    }
 }
 
 extension VideoExportContainer {
@@ -79,10 +52,6 @@ extension VideoExportContainer {
 }
 
 enum VideoFileActions {
-    /// Recordings are delivered as MP4 by default so they play everywhere;
-    /// `save` remuxes QuickTime masters on the way out. Studio's export
-    /// options override this per project.
-    static var exportFileExtension: String { VideoExportContainer.default.fileExtension }
     static var exportContentType: UTType { VideoExportContainer.default.contentType }
 
     static func copyToClipboard(from url: URL) throws {
