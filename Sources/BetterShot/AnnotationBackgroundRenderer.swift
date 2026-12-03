@@ -67,7 +67,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         context.interpolationQuality = .high
         drawBackground(settings.style, in: canvasRect, context: context)
 
-        let borderWidth = settings.border.pixelThickness(for: contentSize) * layout.contentScale
+        let borderWidth = settings.screenshotBorderThickness(for: contentSize) * layout.contentScale
         let imageRect = settings.fixedCanvasSize == nil ? pixelAlignedImageRect(
             flipped(layout.imageRect, canvasHeight: CGFloat(height)),
             contentSize: contentSize,

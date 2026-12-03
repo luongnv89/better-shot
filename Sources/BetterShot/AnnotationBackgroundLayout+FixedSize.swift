@@ -5,10 +5,20 @@
 
 import CoreGraphics
 
+extension AnnotationBackgroundSettings {
+    /// The screenshot border in screenshot pixels. Fill makes the screenshot
+    /// itself cover a fixed canvas, so it draws no border, as it draws no
+    /// rounded corners; a ring there would show on two edges and crop on two.
+    nonisolated func screenshotBorderThickness(for contentSize: CGSize) -> CGFloat {
+        fixedCanvasSize?.scaling == .fill ? 0 : border.pixelThickness(for: contentSize)
+    }
+}
+
 extension AnnotationBackgroundLayout {
     /// The canvas is exactly the target. Fit scales the card (screenshot plus
-    /// border) to the largest size inside the padded canvas; Fill scales it to
-    /// cover the whole canvas and ignores padding, leaving the canvas to crop it.
+    /// border) to the largest size inside the padded canvas; Fill scales the
+    /// screenshot, without a border, to cover the whole canvas and ignores
+    /// padding, leaving the canvas to crop it.
     /// The renderer draws this card as placed, without the native-size pixel
     /// snap, and resamples the screenshot with high-quality interpolation.
     nonisolated static func makeFixedSize(
@@ -18,7 +28,7 @@ extension AnnotationBackgroundLayout {
     ) -> AnnotationBackgroundLayout {
         let canvasSize = target.cgSize
         let alignment = settings.effectiveCanvasAlignment
-        let borderThickness = settings.border.pixelThickness(for: contentSize)
+        let borderThickness = settings.screenshotBorderThickness(for: contentSize)
         let cardSize = CGSize(
             width: contentSize.width + borderThickness * 2,
             height: contentSize.height + borderThickness * 2
