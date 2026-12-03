@@ -6,17 +6,18 @@ import Foundation
 ///
 /// The dismissal task starts its countdown when it first runs on the main actor, so a
 /// window-server stall while a new panel draws can push removal past any fixed sleep.
-/// When dismissal is expected, poll up to `timeout`, far above the short delays the checks
-/// set; a card that Keep holds never leaves, so the check still fails. When the card must
-/// stay, wait the fixed `hold` interval instead.
+/// When dismissal is expected, poll until a bound kept below the shortest delay Settings
+/// offers: a card that Keep holds, or one that ignores the short test delay and waits for a
+/// real setting, still fails the check. When the card must stay, wait the fixed `hold`.
 @MainActor
 func waitForHideAfter(_ url: URL, expectDismissal: Bool = true,
-                      timeout: Duration = .seconds(5), hold: Duration = .milliseconds(250)) async throws -> Bool {
+                      hold: Duration = .milliseconds(250)) async throws -> Bool {
     guard expectDismissal else {
         try await Task.sleep(for: hold)
         return !PreviewOverlay.shared.items.contains(url)
     }
-    let deadline = ContinuousClock.now.advanced(by: timeout)
+    let bound = Duration.seconds(AppPreferences.overlayDismissRange.lowerBound) - .milliseconds(500)
+    let deadline = ContinuousClock.now.advanced(by: bound)
     while PreviewOverlay.shared.items.contains(url), ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(10))
     }
