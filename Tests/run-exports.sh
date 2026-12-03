@@ -28,6 +28,17 @@ if [[ "${BETTERSHOT_CHECK_WINDOW_CAPTURE:-0}" == "1" ]]; then
     BETTERSHOT_TESTING=1 "$out/WindowCaptureIntegration"
     exit 0
 fi
+canvas_sizes() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/CanvasSizeIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/CanvasSizeIntegration"
+    BETTERSHOT_TESTING=1 "$out/CanvasSizeIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_CANVAS_SIZES:-0}" == "1" ]]; then
+    canvas_sizes
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -47,3 +58,4 @@ swiftc -parse-as-library -module-name ExportIntegration -module-cache-path .buil
     -o "$out/$program"
 # The snapshots instantiate sharing UI; do not read the real R2 Keychain from this test binary.
 BETTERSHOT_TESTING=1 "$out/$program"
+canvas_sizes

@@ -10,6 +10,9 @@ nonisolated struct AnnotationBackgroundLayout {
     let cardRect: CGRect
     let imageRect: CGRect
     let padding: CGFloat
+    /// Screenshot pixels per canvas pixel. Always 1 for ratio canvases, which
+    /// keep the screenshot at native size; fixed sizes resample by this factor.
+    let contentScale: CGFloat
 
     static func make(contentSize: CGSize, settings: AnnotationBackgroundSettings) -> AnnotationBackgroundLayout {
         guard contentSize.width > 0, contentSize.height > 0 else {
@@ -17,8 +20,13 @@ nonisolated struct AnnotationBackgroundLayout {
                 canvasSize: .zero,
                 cardRect: .zero,
                 imageRect: .zero,
-                padding: 0
+                padding: 0,
+                contentScale: 1
             )
+        }
+
+        if let target = settings.fixedCanvasSize {
+            return makeFixedSize(contentSize: contentSize, target: target, settings: settings)
         }
 
         guard settings.requiresCanvasLayout else {
@@ -27,10 +35,19 @@ nonisolated struct AnnotationBackgroundLayout {
                 canvasSize: contentSize,
                 cardRect: contentRect,
                 imageRect: contentRect,
-                padding: 0
+                padding: 0,
+                contentScale: 1
             )
         }
 
+        return makeRatioCanvas(contentSize: contentSize, settings: settings)
+    }
+
+    /// A canvas that grows around the native-size screenshot to the chosen ratio.
+    private static func makeRatioCanvas(
+        contentSize: CGSize,
+        settings: AnnotationBackgroundSettings
+    ) -> AnnotationBackgroundLayout {
         let alignment = settings.effectiveCanvasAlignment
         let shortestEdge = min(contentSize.width, contentSize.height)
         let borderThickness = settings.border.pixelThickness(for: contentSize)
@@ -81,7 +98,8 @@ nonisolated struct AnnotationBackgroundLayout {
             canvasSize: canvasSize,
             cardRect: cardRect,
             imageRect: imageRect,
-            padding: padding
+            padding: padding,
+            contentScale: 1
         )
     }
 

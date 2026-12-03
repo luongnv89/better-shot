@@ -181,17 +181,17 @@ struct AnnotationEditorWindow: View {
 
     private var imageTools: some View {
         HStack(spacing: 4) {
-            Menu {
-                Picker("Aspect Ratio", selection: $model.backgroundSettings.aspectRatio) {
-                    ForEach(AnnotationBackgroundAspectRatio.allCases) { ratio in
-                        Text(ratio.title).tag(ratio)
-                    }
-                }
-            } label: {
-                Label(model.backgroundSettings.aspectRatio.title, systemImage: "aspectratio")
-            }
+            AnnotationCanvasSizeMenu(
+                settings: $model.backgroundSettings,
+                onEditorAction: clearInspectorFocus
+            )
             .fixedSize()
-            .frame(width: 110)
+            .frame(minWidth: 110)
+            .help(
+                "Choose an aspect ratio, an App Store size, or a custom pixel size. "
+                    + "Fit and Fill apply to fixed sizes."
+            )
+            .accessibilityLabel("Canvas size")
 
             Button(action: enterCrop) {
                 Label("Crop", systemImage: "crop").labelStyle(.iconOnly)

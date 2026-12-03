@@ -29,7 +29,9 @@ nonisolated struct AnnotationScreenshotFrameGeometry {
             ? min(horizontalInset, verticalInset)
             : 0
 
-        let baseImageRadius = settings.requiresCanvasLayout
+        // Fill makes the screenshot the whole canvas, so rounding it would
+        // uncover the canvas corners it is meant to cover.
+        let baseImageRadius = settings.requiresCanvasLayout && settings.fixedCanvasSize?.scaling != .fill
             ? max(0, settings.cornerRadius) * min(imageRect.width, imageRect.height)
             : 0
         let multipliers = settings.effectiveCanvasAlignment.cornerRadiusMultipliers

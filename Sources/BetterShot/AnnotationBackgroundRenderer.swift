@@ -67,13 +67,13 @@ nonisolated enum AnnotationBackgroundRenderer {
         context.interpolationQuality = .high
         drawBackground(settings.style, in: canvasRect, context: context)
 
-        let borderWidth = settings.border.pixelThickness(for: contentSize)
-        let imageRect = pixelAlignedImageRect(
+        let borderWidth = settings.screenshotBorderThickness(for: contentSize) * layout.contentScale
+        let imageRect = settings.fixedCanvasSize == nil ? pixelAlignedImageRect(
             flipped(layout.imageRect, canvasHeight: CGFloat(height)),
             contentSize: contentSize,
             canvasSize: canvasRect.size,
             minimumInset: borderWidth
-        )
+        ) : flipped(layout.imageRect, canvasHeight: CGFloat(height))
         let frameGeometry = AnnotationScreenshotFrameGeometry(
             imageRect: imageRect,
             cardRect: imageRect.insetBy(dx: -borderWidth, dy: -borderWidth),
@@ -172,7 +172,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         context: CGContext
     ) {
         context.saveGState()
-        context.interpolationQuality = .none
+        context.interpolationQuality = rect.size == CGSize(width: image.width, height: image.height) ? .none : .high
         context.addPath(path)
         context.clip()
         context.draw(image, in: rect)

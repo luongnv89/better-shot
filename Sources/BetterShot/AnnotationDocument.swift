@@ -72,6 +72,11 @@ struct StoredBackground: Codable, Equatable {
     var progressiveBlur: StoredProgressiveBlurSettings?
     var border: StoredScreenshotBorder?
     var watermark: StoredWatermark?
+    /// Present only for a fixed-size canvas, so documents without one encode
+    /// exactly as before. The App Store preset is derived from the dimensions.
+    var canvasWidth: Int?
+    var canvasHeight: Int?
+    var canvasScaling: String?
 
     init(_ settings: AnnotationBackgroundSettings) {
         switch settings.style {
@@ -96,6 +101,9 @@ struct StoredBackground: Codable, Equatable {
         progressiveBlur = StoredProgressiveBlurSettings(settings.progressiveBlur)
         border = StoredScreenshotBorder(settings.border)
         watermark = StoredWatermark(settings.watermark)
+        canvasWidth = settings.fixedCanvasSize?.width
+        canvasHeight = settings.fixedCanvasSize?.height
+        canvasScaling = settings.fixedCanvasSize?.scaling.rawValue
     }
 
     var settings: AnnotationBackgroundSettings {
@@ -131,6 +139,13 @@ struct StoredBackground: Codable, Equatable {
         }
         if let watermark {
             output.watermark = watermark.settings
+        }
+        if let canvasWidth, let canvasHeight {
+            output.fixedCanvasSize = AnnotationCanvasSize(
+                width: canvasWidth,
+                height: canvasHeight,
+                scaling: canvasScaling.flatMap(AnnotationCanvasScaling.init(rawValue:)) ?? .fit
+            )
         }
         return output
     }
