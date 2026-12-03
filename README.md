@@ -53,7 +53,8 @@ subtitles and teleprompter speech tracking need macOS 26.
   Size the canvas by aspect ratio, a macOS or iPhone App Store size, or an exact custom size,
   and fit or fill the screenshot inside it. Place it with the 9-point alignment grid, then
   nudge it anywhere on the canvas with Offset X and Offset Y. Add film grain to the background
-  with the Noise slider.
+  with the Noise slider. Put the screenshot in an iPhone, MacBook, or Terminal frame; on the
+  MacBook, add display padding and show the background inside the display.
 - **Recording:** a display, window, or area, with system audio, microphone, camera, and a teleprompter.
 - **Video editor:** cuts, speed, zooms, captions, masks, camera layouts, cursor styles, and 3D shots.
   Export MP4 or MOV at 30 or 60 fps.

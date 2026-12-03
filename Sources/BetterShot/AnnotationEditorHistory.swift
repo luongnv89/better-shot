@@ -8,8 +8,8 @@ import CoreGraphics
 /// The order of the image editor's undo steps. Shape edits and image changes
 /// keep their own stacks (`AnnoEditor` and the image snapshots); this journal
 /// records which kind of step came next, so undo and redo walk every kind in
-/// the order the user made them. Image offset and background noise steps carry
-/// their own values.
+/// the order the user made them. Image offset, background noise and device
+/// frame steps carry their own values.
 nonisolated struct AnnotationEditorHistory {
     enum Step: Equatable {
         case shapes
@@ -18,11 +18,13 @@ nonisolated struct AnnotationEditorHistory {
         case imageOffset(CGPoint)
         /// Restores this background noise amount.
         case backgroundNoise(CGFloat)
+        /// Restores this device frame and its display options.
+        case deviceFrame(AnnotationDeviceFrameSelection)
 
         /// True when both steps restore the same background value, whatever it is.
         func isSameValue(as other: Step) -> Bool {
             switch (self, other) {
-            case (.imageOffset, .imageOffset), (.backgroundNoise, .backgroundNoise): true
+            case (.imageOffset, .imageOffset), (.backgroundNoise, .backgroundNoise), (.deviceFrame, .deviceFrame): true
             default: false
             }
         }

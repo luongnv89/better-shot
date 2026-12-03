@@ -288,9 +288,10 @@ canvas the offset pans which part of the screenshot shows. It is
 gated like alignment (`effectiveImageOffset` is zero under camera effects or without a
 canvas), and a corner the alignment squares stays square only while the card still touches
 that edge. `StoredBackground` keeps it in the optional `imageOffsetX`/`imageOffsetY` fields,
-omitted at zero, so a preset carries its offset like its alignment. Offset and noise edits are
-the image editor's only undoable background settings: `AnnotationEditorHistory` journals
-shape, image, offset, and noise steps so undo walks them in order, and a slider drag is one step.
+omitted at zero, so a preset carries its offset like its alignment. Offset, noise, and device
+frame edits are the image editor's only undoable background settings: `AnnotationEditorHistory`
+journals shape, image, offset, noise, and frame steps so undo walks them in order, and a slider
+drag is one step.
 [ImageOffsetCheck.swift](Tests/ImageOffsetCheck.swift) compares zero-offset layouts with
 the alignment-only layout, and [ImageOffsetIntegration.swift](Tests/ImageOffsetIntegration.swift)
 checks exported placement, previews, the sidecar, and undo order.
@@ -306,7 +307,8 @@ identity values (100%, 0%, 0%, 100%) return the style's shadow unchanged, and
 `StoredBackground` keeps them in the optional `shadowBlur`, `shadowOffsetX`,
 `shadowOffsetY`, and `shadowOpacity` fields, omitted at identity, so older documents,
 presets, and their export cache keys are unchanged; stored values clamp to the slider ranges.
-Like the other background settings except the image offset and noise, they are not undo steps.
+Like the other background settings except the image offset, noise, and device frame, they are not
+undo steps.
 [ShadowControlsCheck.swift](Tests/ShadowControlsCheck.swift) compares identity layers with
 the earlier formula, and [ShadowIntegration.swift](Tests/ShadowIntegration.swift) checks
 shadow pixels in exports and both previews, and the sidecar keys.
@@ -341,14 +343,34 @@ edge for a landscape screenshot), in a
 top-left-origin context: the exporter flips its bitmap into one and draws inside the camera
 foreground, so the chrome tilts with the card, and the live canvas runs the same routine
 through a SwiftUI `Canvas` (`AnnotationDeviceFrameViews.swift`). The card shadow is cast from
-the frame's silhouette in both. The frame is in memory only until the frame picker persists
-it, so `AnnotationRenderer`'s PNG cache key adds the frame name (nothing without a frame);
-with no frame every layout, render, and the PNG copy fast path are unchanged.
+the frame's silhouette in both. `AnnotationRenderer`'s PNG cache key also adds the frame
+name (nothing without a frame); with no frame every layout, render, and the PNG copy fast path
+are unchanged.
 [DeviceFrameCheck.swift](Tests/DeviceFrameCheck.swift) checks metrics, part placement,
 exact scaling, 1x/3x rendering, and layouts, and
 [DeviceFrameIntegration.swift](Tests/DeviceFrameIntegration.swift) checks exported pixels,
 composition with background, padding, shadow, and camera, both previews, the editor canvas,
 and the cache key.
+
+The image editor's Device Frame section (`AnnotationDeviceFrameInspector.swift`) picks None,
+iPhone, MacBook, or Terminal. The MacBook adds `AnnotationDeviceFrameDisplay`: Display Padding
+(0–20% of the frame's unit length) opens room on every side of the screenshot inside the lid,
+which `AnnotationDeviceFrameMetrics.display` adds to each inset, so layouts, whole-pixel
+snapping, and both previews follow it and the screenshot never moves within its own pixels.
+`AnnotationDeviceFrameGeometry.displayRect` is the lid's opening; the screenshot clip stays
+concentric with it. The opening is the screen's black, or, with Use background in display and a
+background set, the canvas fill fitted to the opening (`drawDisplayBackground`, the export's
+`drawFill` run in a top-left context by both the exporter and the live `Canvas`). Padding 0 is
+exactly the #7 frame. `StoredBackground` keeps the choice in the optional `deviceFrame`,
+`displayPadding`, and `displayReusesBackground` fields, each omitted at its default; an unknown
+frame loads as none and padding clamps. Presets carry the frame; MacBook options under another
+frame never make a preset look edited. Every edit goes through
+`AnnotationEditorModel.updateBackgroundSettings`, so a pick, the toggle, and the section's
+clear button are one undo step each and a padding drag is one step.
+[DeviceFramePickerCheck.swift](Tests/DeviceFramePickerCheck.swift) checks padded metrics,
+geometry, layouts, and the journal, and
+[DeviceFramePickerIntegration.swift](Tests/DeviceFramePickerIntegration.swift) checks exported
+pixels, both previews, the sidecar, presets, and undo.
 
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
@@ -527,6 +549,7 @@ with `make test` when production code changes.
 | Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
 | Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |
 | Device frames in exports, both previews, and the editor canvas, with background, padding, shadow, and camera (also writes renders to `.build/device-frame-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME=1 bash Tests/run-exports.sh` |
+| The device-frame picker: MacBook display padding and background in exports and both previews, the saved frame, presets, and undo order (also writes renders and inspector snapshots to `.build/device-frame-picker-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME_PICKER=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |

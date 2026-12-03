@@ -40,6 +40,25 @@ struct AnnotationDeviceFrameBacking: View {
                     style: settings.shadowStyle, adjustments: settings.shadowAdjustments)
             }
             AnnotationDeviceFrameChrome(geometry: geometry, layer: .back)
+            if settings.showsBackgroundInDisplay, geometry.metrics.display > 0 {
+                AnnotationDeviceFrameDisplayBackground(geometry: geometry, settings: settings)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The canvas background inside a padded MacBook display (#8), painted by
+/// the export's own routine.
+struct AnnotationDeviceFrameDisplayBackground: View {
+    let geometry: AnnotationDeviceFrameGeometry
+    let settings: AnnotationBackgroundSettings
+
+    var body: some View {
+        Canvas { context, _ in
+            context.withCGContext { cgContext in
+                AnnotationBackgroundRenderer.drawDisplayBackground(settings, geometry: geometry, in: cgContext)
+            }
         }
         .allowsHitTesting(false)
     }

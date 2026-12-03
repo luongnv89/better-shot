@@ -34,6 +34,34 @@ extension AnnotationBackgroundRenderer {
             AnnotationDeviceFrameRenderer.draw(geometry, layer: layer, in: context)
             context.restoreGState()
         }
+
+        func drawDisplayBackground(_ settings: AnnotationBackgroundSettings, in context: CGContext) {
+            context.saveGState()
+            context.concatenate(flip)
+            AnnotationBackgroundRenderer.drawDisplayBackground(settings, geometry: geometry, in: context)
+            context.restoreGState()
+        }
+    }
+
+    /// The canvas background inside a padded MacBook display (#8), fitted to
+    /// the display as the canvas fill is fitted to the canvas. The context has
+    /// a top-left origin: the export calls this inside its flip and the live
+    /// canvas calls it directly, so both paint the same display.
+    nonisolated static func drawDisplayBackground(
+        _ settings: AnnotationBackgroundSettings,
+        geometry: AnnotationDeviceFrameGeometry,
+        in context: CGContext
+    ) {
+        guard settings.showsBackgroundInDisplay, geometry.metrics.display > 0 else { return }
+        let display = geometry.displayRect
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.addPath(geometry.displayPath)
+        context.clip()
+        // The fill is drawn y-up, like the export's canvas.
+        context.translateBy(x: 0, y: display.minY + display.maxY)
+        context.scaleBy(x: 1, y: -1)
+        drawFill(settings, canvasSize: display.size, in: display, context: context)
     }
 
     /// Places the frame on the canvas. The screenshot keeps its native size
@@ -88,6 +116,7 @@ extension AnnotationBackgroundRenderer {
             )
         }
         deviceFrame.drawChrome(.back, in: context)
+        deviceFrame.drawDisplayBackground(settings, in: context)
     }
 
     /// The screenshot, then any chrome that sits over it (the Dynamic Island).

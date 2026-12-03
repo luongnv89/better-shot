@@ -65,7 +65,7 @@ nonisolated enum AnnotationDeviceFrameRenderer {
             topLeft: geometry.lidTopRadius - inset, topRight: geometry.lidTopRadius - inset,
             bottomLeft: 0, bottomRight: 0),
                color: Palette.rim, width: geometry.hairline, in: context)
-        fill(geometry.screenPath, color: Palette.screen, in: context)
+        fill(geometry.displayPath, color: Palette.screen, in: context)
 
         fill(circle(at: geometry.cameraCenter, radius: geometry.cameraRadius), color: Palette.camera, in: context)
         fill(circle(at: geometry.cameraCenter, radius: geometry.cameraRadius * 0.55), color: Palette.lens, in: context)
