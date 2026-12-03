@@ -125,14 +125,19 @@ struct AnnotationCanvasSizeMenu: View {
         isCustomSizePresented = true
     }
 
-    private var draftSize: (width: Int, height: Int)? {
-        guard let width = Int(draftWidth), let height = Int(draftHeight) else { return nil }
-        return (width, height)
+    private var draftEntry: Result<AnnotationCanvasSize, AnnotationCanvasSize.EntryError> {
+        AnnotationCanvasSize.parse(width: draftWidth, height: draftHeight)
     }
 
+    private var draftProblem: String? {
+        guard case .failure(let error) = draftEntry else { return nil }
+        return error.message
+    }
+
+    /// Return reaches this even while Apply is disabled, so it checks the entry itself.
     private func applyCustomSize() {
-        guard let draftSize else { return }
-        applySize(width: draftSize.width, height: draftSize.height)
+        guard case .success(let size) = draftEntry else { return }
+        applySize(width: size.width, height: size.height)
         isCustomSizePresented = false
     }
 
@@ -142,7 +147,10 @@ struct AnnotationCanvasSizeMenu: View {
                 Text("Custom Size")
                     .font(.system(size: 14, weight: .semibold))
 
-                Text("Export at exactly this size. Each side is 1 to 8192 pixels; larger values use 8192.")
+                Text(
+                    "Export at exactly this size, \(AnnotationCanvasSize.pixelRange.lowerBound) to "
+                        + "\(AnnotationCanvasSize.pixelRange.upperBound) pixels per side."
+                )
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -155,13 +163,20 @@ struct AnnotationCanvasSizeMenu: View {
                 Text("px").foregroundStyle(.secondary)
             }
 
+            if let draftProblem {
+                Label(draftProblem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             HStack {
                 Spacer()
                 Button("Cancel") { isCustomSizePresented = false }
                     .keyboardShortcut(.cancelAction)
                 Button("Apply", action: applyCustomSize)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(draftSize == nil)
+                    .disabled(draftProblem != nil)
             }
         }
         .padding(16)

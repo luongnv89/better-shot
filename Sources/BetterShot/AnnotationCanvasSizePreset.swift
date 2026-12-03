@@ -116,6 +116,33 @@ nonisolated struct AnnotationCanvasSize: Equatable, Hashable, Sendable {
         min(max(value, pixelRange.lowerBound), pixelRange.upperBound)
     }
 
+    /// Why text typed into Custom Size is not a size.
+    nonisolated enum EntryError: Error, Equatable {
+        case notWholePixels
+        case outOfRange
+
+        var message: String {
+            switch self {
+            case .notWholePixels:
+                "Enter a whole number of pixels for each side."
+            case .outOfRange:
+                "Each side must be \(pixelRange.lowerBound) to \(pixelRange.upperBound) pixels."
+            }
+        }
+    }
+
+    /// Reads the sides typed into Custom Size. Unlike `init`, it never clamps,
+    /// so the editor can say what to fix instead of exporting a size nobody typed.
+    static func parse(width: String, height: String) -> Result<AnnotationCanvasSize, EntryError> {
+        guard let widthValue = Int(width), let heightValue = Int(height) else {
+            return .failure(.notWholePixels)
+        }
+        guard pixelRange.contains(widthValue), pixelRange.contains(heightValue) else {
+            return .failure(.outOfRange)
+        }
+        return .success(AnnotationCanvasSize(width: widthValue, height: heightValue))
+    }
+
     static func title(width: Int, height: Int) -> String {
         "\(width) × \(height)"
     }
