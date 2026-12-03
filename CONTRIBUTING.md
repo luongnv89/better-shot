@@ -268,11 +268,14 @@ canvas, zoom, settled scene preview, and export all use. An aspect ratio grows t
 canvas around the native-size screenshot. A fixed size (`AnnotationCanvasSize`, with
 the App Store table in `AnnotationCanvasSizePreset`) makes the canvas exactly that many
 pixels (1 to 8192 per side) and resamples the card by the layout's `contentScale`: Fit
-stays inside the padding, and Fill covers the canvas, ignores padding, and drops
-corner rounding. `StoredBackground`
+stays inside the padding, and Fill covers the canvas with the screenshot alone, ignores
+padding, and drops the border (`screenshotBorderThickness` is 0) and corner rounding.
+Custom Size rejects typed sides outside that range (`AnnotationCanvasSize.parse`) rather
+than clamping them. `StoredBackground`
 keeps it in the optional `canvasWidth`, `canvasHeight`, and `canvasScaling` fields, which
 are omitted when no size is set, so older documents and their export cache keys are
-unchanged. [AnnotationCanvasSizeCheck.swift](Tests/AnnotationCanvasSizeCheck.swift) keeps
+unchanged. Saved background presets share `StoredBackground`, so a preset carries its
+fixed size like its `aspectRatio`, and applying a preset saved without one clears it. [AnnotationCanvasSizeCheck.swift](Tests/AnnotationCanvasSizeCheck.swift) keeps
 the earlier ratio layout as an oracle, and
 [CanvasSizeIntegration.swift](Tests/CanvasSizeIntegration.swift) checks exported pixel
 sizes through the production renderer.

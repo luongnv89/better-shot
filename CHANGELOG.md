@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Exact canvas sizes in the image editor.** The aspect ratio menu in the editor toolbar now also offers the macOS App Store sizes (1280 × 800, 1440 × 900, 2560 × 1600, 2880 × 1800), the iPhone App Store sizes (1242 × 2688, 2688 × 1242, 1284 × 2778, 2778 × 1284), and Custom Size for any width and height from 1 to 8192 pixels. Exports, copies, and shares come out at exactly that size. Choose Fit to show the whole screenshot inside the padding, or Fill to cover the canvas and crop the screenshot's edges. Choosing an aspect ratio again returns to the canvas that grows around the screenshot. Existing aspect ratios and saved edits look the same as before.
+- **Exact canvas sizes in the image editor.** The aspect ratio menu in the editor toolbar now also offers the macOS App Store sizes (1280 × 800, 1440 × 900, 2560 × 1600, 2880 × 1800), the iPhone App Store sizes (1242 × 2688, 2688 × 1242, 1284 × 2778, 2778 × 1284), and Custom Size for any width and height from 1 to 8192 pixels. Exports, copies, and shares come out at exactly that size. Choose Fit to show the whole screenshot inside the padding, or Fill to cover the canvas with the screenshot, cropping its edges and leaving out the border and rounded corners. Choosing an aspect ratio again returns to the canvas that grows around the screenshot. Existing aspect ratios and saved edits look the same as before.
 
 ## [0.5.9] - 2026-10-11
 
