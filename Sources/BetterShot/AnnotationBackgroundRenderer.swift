@@ -68,18 +68,19 @@ nonisolated enum AnnotationBackgroundRenderer {
         drawFill(settings, canvasSize: layout.canvasSize, in: canvasRect, context: context)
 
         let borderWidth = settings.screenshotBorderThickness(for: contentSize) * layout.contentScale
-        let imageRect = settings.fixedCanvasSize == nil ? pixelAlignedImageRect(
+        let deviceFrame = exportDeviceFrame(settings, layout: layout, contentSize: contentSize, canvas: canvasRect.size)
+        let imageRect = deviceFrame?.imageRect ?? (settings.fixedCanvasSize == nil ? pixelAlignedImageRect(
             flipped(layout.imageRect, canvasHeight: CGFloat(height)),
             contentSize: contentSize,
             canvasSize: canvasRect.size,
             minimumInset: borderWidth
-        ) : flipped(layout.imageRect, canvasHeight: CGFloat(height))
+        ) : flipped(layout.imageRect, canvasHeight: CGFloat(height)))
         let frameGeometry = AnnotationScreenshotFrameGeometry(
             imageRect: imageRect,
             cardRect: imageRect.insetBy(dx: -borderWidth, dy: -borderWidth),
             settings: settings, cornerMultipliers: layout.cornerRadiusMultipliers(for: settings)
         )
-        let clipPath = frameGeometry.imagePath
+        let clipPath = deviceFrame?.screenClipPath ?? frameGeometry.imagePath
         let usesSceneBlur = settings.progressiveBlur.isActive
             && settings.progressiveBlur.edgeMode == .bleed
         let displayedImage = if settings.progressiveBlur.edgeMode == .clipped {
@@ -105,13 +106,13 @@ nonisolated enum AnnotationBackgroundRenderer {
                 throw CocoaError(.fileWriteUnknown)
             }
 
-            drawScreenshotFrameBacking(
-                settings,
+            drawCardBacking(
+                settings, deviceFrame: deviceFrame,
                 geometry: frameGeometry,
                 castsShadow: true,
                 context: foregroundContext
             )
-            drawImage(displayedImage, in: imageRect, clippedTo: clipPath, context: foregroundContext)
+            drawScreen(displayedImage, in: imageRect, clip: clipPath, frame: deviceFrame, context: foregroundContext)
             foregroundOverlay?(foregroundContext, layout, imageRect, clipPath)
 
             guard let foregroundImage = foregroundContext.makeImage() else {
@@ -133,13 +134,12 @@ nonisolated enum AnnotationBackgroundRenderer {
                 into: context
             )
         } else {
-            drawScreenshotFrameBacking(
-                settings,
+            drawCardBacking(
+                settings, deviceFrame: deviceFrame,
                 geometry: frameGeometry,
-                castsShadow: settings.isEnabled,
-                context: context
+                castsShadow: settings.isEnabled, context: context
             )
-            drawImage(displayedImage, in: imageRect, clippedTo: clipPath, context: context)
+            drawScreen(displayedImage, in: imageRect, clip: clipPath, frame: deviceFrame, context: context)
             foregroundOverlay?(context, layout, imageRect, clipPath)
         }
 
@@ -165,7 +165,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         return renderedImage
     }
 
-    private static func drawImage(
+    static func drawImage(
         _ image: CGImage,
         in rect: CGRect,
         clippedTo path: CGPath,
@@ -179,7 +179,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         context.restoreGState()
     }
 
-    private static func drawScreenshotFrameBacking(
+    static func drawScreenshotFrameBacking(
         _ settings: AnnotationBackgroundSettings,
         geometry: AnnotationScreenshotFrameGeometry,
         castsShadow: Bool,
@@ -422,7 +422,7 @@ nonisolated enum AnnotationBackgroundRenderer {
     /// Paints the shadow without laying any ink inside the card: the fill is
     /// clipped away so only the spill survives. That keeps translucent borders
     /// and screenshots with alpha from being backed by black.
-    private static func drawShadow(
+    static func drawShadow(
         path: CGPath,
         knockoutPath: CGPath,
         settings: AnnotationBackgroundSettings,

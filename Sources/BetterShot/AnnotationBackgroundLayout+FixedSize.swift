@@ -29,7 +29,8 @@ extension AnnotationBackgroundLayout {
         let canvasSize = target.cgSize
         let alignment = settings.effectiveCanvasAlignment
         let borderThickness = settings.screenshotBorderThickness(for: contentSize)
-        let cardSize = CGSize(
+        let frameInsets = settings.deviceFrameMetrics(for: contentSize)?.insets
+        let cardSize = frameInsets?.frameRect(around: CGRect(origin: .zero, size: contentSize)).size ?? CGSize(
             width: contentSize.width + borderThickness * 2,
             height: contentSize.height + borderThickness * 2
         )
@@ -70,7 +71,8 @@ extension AnnotationBackgroundLayout {
         return AnnotationBackgroundLayout(
             canvasSize: canvasSize,
             cardRect: cardRect,
-            imageRect: cardRect.insetBy(dx: scaledBorder, dy: scaledBorder),
+            imageRect: frameInsets?.scaled(by: scale).screenRect(in: cardRect)
+                ?? cardRect.insetBy(dx: scaledBorder, dy: scaledBorder),
             padding: padding,
             contentScale: scale
         )

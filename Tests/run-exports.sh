@@ -72,6 +72,17 @@ if [[ "${BETTERSHOT_CHECK_NOISE:-0}" == "1" ]]; then
     background_noise
     exit 0
 fi
+device_frames() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/DeviceFrameIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/DeviceFrameIntegration"
+    BETTERSHOT_TESTING=1 "$out/DeviceFrameIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_DEVICE_FRAME:-0}" == "1" ]]; then
+    device_frames
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -95,3 +106,4 @@ canvas_sizes
 image_offsets
 shadows
 background_noise
+device_frames

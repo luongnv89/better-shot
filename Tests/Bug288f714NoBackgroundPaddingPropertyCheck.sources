@@ -8,3 +8,4 @@ Sources/BetterShot/AnnotationBackground.swift
 Sources/BetterShot/AnnotationShadowStyle.swift
 Sources/BetterShot/AnnotationSwatch.swift
 Sources/BetterShot/AnnotationCanvasSizePreset.swift
+Sources/BetterShot/AnnotationDeviceFrame.swift
