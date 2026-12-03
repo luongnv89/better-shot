@@ -326,6 +326,28 @@ the grid, cell statistics, the tile, and history order, and
 [BackgroundNoiseIntegration.swift](Tests/BackgroundNoiseIntegration.swift) compares export,
 settled-preview, and live-canvas grain, the sidecar, and undo.
 
+Device frames (`AnnotationBackgroundSettings.deviceFrame`: iPhone, MacBook, or Terminal
+window) are vector chrome around the screenshot, which keeps its native size and pixels: the
+frame hugs it instead of cropping or resampling it into a fixed device shape.
+`AnnotationDeviceFrameMetrics` sizes every part as a share of one length (the screenshot's
+longer edge, capped at twice its shorter edge), never rounded, so a downscaled preview gets the
+same frame in proportion; the layout grows the card by the frame's per-edge insets on ratio and
+Fit canvases, and the exporter still snaps the screenshot to whole pixels. A frame replaces the
+border and the Corners radius (the frame owns the screen corners), and Fill draws no frame, as
+it draws no border. `AnnotationDeviceFrameRenderer` draws the chrome in two layers, the body
+under the screenshot and the iPhone's Dynamic Island over it (under annotations), in a
+top-left-origin context: the exporter flips its bitmap into one and draws inside the camera
+foreground, so the chrome tilts with the card, and the live canvas runs the same routine
+through a SwiftUI `Canvas` (`AnnotationDeviceFrameViews.swift`). The card shadow is cast from
+the frame's silhouette in both. The frame is in memory only until the frame picker persists
+it, so `AnnotationRenderer`'s PNG cache key adds the frame name (nothing without a frame);
+with no frame every layout, render, and the PNG copy fast path are unchanged.
+[DeviceFrameCheck.swift](Tests/DeviceFrameCheck.swift) checks metrics, part placement,
+exact scaling, 1x/3x rendering, and layouts, and
+[DeviceFrameIntegration.swift](Tests/DeviceFrameIntegration.swift) checks exported pixels,
+composition with background, padding, shadow, and camera, both previews, the editor canvas,
+and the cache key.
+
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
 saved project must not overwrite those defaults. No Background retains framing
@@ -502,6 +524,7 @@ with `make test` when production code changes.
 | Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
 | Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
 | Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |
+| Device frames in exports, both previews, and the editor canvas, with background, padding, shadow, and camera (also writes renders to `.build/device-frame-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |

@@ -30,7 +30,8 @@ enum AnnotationRenderer {
         else { return nil }
         var digest = SHA256()
         digest.update(data: source)
-        digest.update(data: edits)
+        // The sidecar does not store the device frame yet, so it salts the key here.
+        digest.update(data: edits + Data(background.effectiveDeviceFrame.cacheSalt.utf8))
         if case .customWallpaper(let wallpaper) = background.style {
             guard let data = try? Data(contentsOf: wallpaper.url, options: .mappedIfSafe) else { return nil }
             digest.update(data: data)

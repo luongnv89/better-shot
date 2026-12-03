@@ -27,6 +27,8 @@ struct AnnotationBackgroundSettings: Equatable {
     var camera = AnnotationCameraSettings()
     var progressiveBlur = AnnotationProgressiveBlurSettings()
     var watermark = AnnotationWatermarkSettings()
+    /// Chrome drawn around the screenshot (#7). In memory only for now.
+    var deviceFrame: AnnotationDeviceFrame = .none
 
     nonisolated static let noiseRange: ClosedRange<CGFloat> = 0...1
 
@@ -42,10 +44,22 @@ struct AnnotationBackgroundSettings: Equatable {
             || (progressiveBlur.isActive && progressiveBlur.edgeMode == .bleed)
     }
 
-    /// An outer screenshot border needs a canvas large enough to preserve the
-    /// ring even when no fill, camera transform, or scene blur is active.
+    /// An outer screenshot border or a device frame needs a canvas large enough
+    /// to hold it even when no fill, camera transform, or scene blur is active.
     var requiresCanvasLayout: Bool {
-        usesCanvasLayout || border.isVisible
+        usesCanvasLayout || border.isVisible || effectiveDeviceFrame.isVisible
+    }
+
+    /// Fill makes the screenshot itself cover a fixed canvas, so like the
+    /// border it draws no frame. A frame replaces the border.
+    nonisolated var effectiveDeviceFrame: AnnotationDeviceFrame {
+        fixedCanvasSize?.scaling == .fill ? .none : deviceFrame
+    }
+
+    /// The frame's parts around a screenshot of `contentSize` pixels, or
+    /// `nil` when no frame is drawn.
+    nonisolated func deviceFrameMetrics(for contentSize: CGSize) -> AnnotationDeviceFrameMetrics? {
+        AnnotationDeviceFrameMetrics(kind: effectiveDeviceFrame, contentSize: contentSize)
     }
 
     /// Once the card leaves the flat plane, "stuck" edges no longer describe
@@ -60,6 +74,7 @@ struct AnnotationBackgroundSettings: Equatable {
             || progressiveBlur.isActive
             || border.isVisible
             || watermark.isVisible
+            || effectiveDeviceFrame.isVisible
     }
 }
 

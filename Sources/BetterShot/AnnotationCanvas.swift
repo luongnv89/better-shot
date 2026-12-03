@@ -53,8 +53,8 @@ struct AnnotationCanvas: View {
             let imageFrame = displayLayout.imageFrame
             let boundaryFrame = model.backgroundSettings.usesCanvasLayout ? displayLayout.canvasFrame : imageFrame
             let allowedBounds = model.annotationBounds(for: imageFrame, boundaryFrame: boundaryFrame)
-            let screenshotGeometry = AnnotationScreenshotFrameGeometry(
-                imageRect: imageFrame,
+            let screenshotGeometry = AnnotationScreenshotFrameGeometry.forCanvas(
+                imageRect: imageFrame, contentSize: model.imageSize,
                 cardRect: displayLayout.cardFrame, settings: model.backgroundSettings,
                 cornerMultipliers: backgroundLayout.cornerRadiusMultipliers(for: model.backgroundSettings)
             )
@@ -383,11 +383,8 @@ struct AnnotationCanvas: View {
                 imageCornerRadii: clipCorners
             )
 
-            screenshot(
-                displayedImage,
-                imageFrame: imageFrame,
-                clipCorners: clipCorners
-            )
+            screenshot(displayedImage, imageFrame: imageFrame, clipCorners: clipCorners)
+            AnnotationDeviceFrameChrome(geometry: screenshotGeometry.deviceFrame, layer: .front)
 
             // One engine-drawn layer for every annotation: redactions under the spotlight,
             // then the spotlight, then the vector shapes and the selection chrome. Replaces the
@@ -576,7 +573,10 @@ struct AnnotationCanvas: View {
         let settings = model.backgroundSettings
         let castsShadow = settings.isEnabled || settings.camera.hasEffect
 
-        if settings.border.isVisible, geometry.borderWidth > 0 {
+        if let deviceFrame = geometry.deviceFrame {
+            AnnotationDeviceFrameBacking(geometry: deviceFrame, settings: settings, castsShadow: castsShadow)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if settings.border.isVisible, geometry.borderWidth > 0 {
             let cardCornerRadii = swiftUICornerRadii(geometry.cardCornerRadii)
             ZStack {
                 AnnotationCardShadowBackdrop(
