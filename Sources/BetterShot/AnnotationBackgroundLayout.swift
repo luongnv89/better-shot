@@ -91,7 +91,8 @@ nonisolated struct AnnotationBackgroundLayout {
             x: availableRect.minX + max(0, availableRect.width - cardSize.width) * alignment.xFactor,
             y: availableRect.minY + max(0, availableRect.height - cardSize.height) * alignment.yFactor
         )
-        let cardRect = CGRect(origin: origin, size: cardSize)
+        let cardRect = CGRect(origin: offsetOrigin(origin, offset: settings.effectiveImageOffset,
+                                                   canvasSize: canvasSize, cardSize: cardSize), size: cardSize)
         let imageRect = cardRect.insetBy(dx: borderThickness, dy: borderThickness)
 
         return AnnotationBackgroundLayout(
@@ -100,6 +101,43 @@ nonisolated struct AnnotationBackgroundLayout {
             imageRect: imageRect,
             padding: padding,
             contentScale: 1
+        )
+    }
+
+    /// Moves an aligned card origin by the image offset times the canvas space
+    /// the card leaves free on each axis, then keeps the card inside the
+    /// canvas. A Fill card is larger than its canvas, so there the offset pans
+    /// which part shows and the card still covers the canvas. A zero offset
+    /// keeps the aligned origin exactly.
+    static func offsetOrigin(_ aligned: CGPoint, offset: CGPoint, canvasSize: CGSize, cardSize: CGSize) -> CGPoint {
+        CGPoint(
+            x: offsetCoordinate(aligned.x, offset: offset.x, slack: canvasSize.width - cardSize.width),
+            y: offsetCoordinate(aligned.y, offset: offset.y, slack: canvasSize.height - cardSize.height)
+        )
+    }
+
+    private static func offsetCoordinate(_ aligned: CGFloat, offset: CGFloat, slack: CGFloat) -> CGFloat {
+        guard offset != 0, offset.isFinite else { return aligned }
+        let range = AnnotationBackgroundSettings.imageOffsetRange
+        let moved = (aligned + min(max(offset, range.lowerBound), range.upperBound) * abs(slack)).rounded()
+        return min(max(moved, min(0, slack)), max(0, slack))
+    }
+
+    /// The alignment squares the corners on the edges it sticks to; once the
+    /// card is offset, only while it still sits on that edge.
+    func cornerRadiusMultipliers(for settings: AnnotationBackgroundSettings) -> AnnotationCornerMultipliers {
+        let alignment = settings.effectiveCanvasAlignment
+        guard settings.effectiveImageOffset != .zero else { return alignment.cornerMultipliers }
+        let tolerance: CGFloat = 0.5
+        let top = alignment.sticksToTop && cardRect.minY <= tolerance
+        let bottom = alignment.sticksToBottom && cardRect.maxY >= canvasSize.height - tolerance
+        let leading = alignment.sticksToLeading && cardRect.minX <= tolerance
+        let trailing = alignment.sticksToTrailing && cardRect.maxX >= canvasSize.width - tolerance
+        return AnnotationCornerMultipliers(
+            topLeft: top || leading ? 0 : 1,
+            topRight: top || trailing ? 0 : 1,
+            bottomLeft: bottom || leading ? 0 : 1,
+            bottomRight: bottom || trailing ? 0 : 1
         )
     }
 
@@ -145,6 +183,36 @@ nonisolated struct AnnotationBackgroundLayout {
         }
 
         return CGSize(width: size.width, height: size.width / aspectRatio)
+    }
+}
+
+/// Per-corner screenshot radius multipliers: 0 squares a corner, 1 rounds it.
+nonisolated struct AnnotationCornerMultipliers: Equatable {
+    var topLeft: CGFloat
+    var topRight: CGFloat
+    var bottomLeft: CGFloat
+    var bottomRight: CGFloat
+}
+
+extension AnnotationBackgroundAlignment {
+    /// `cornerRadiusMultipliers` as a value the frame geometry takes.
+    var cornerMultipliers: AnnotationCornerMultipliers {
+        let corners = cornerRadiusMultipliers
+        return AnnotationCornerMultipliers(topLeft: corners.topLeft, topRight: corners.topRight,
+                                           bottomLeft: corners.bottomLeft, bottomRight: corners.bottomRight)
+    }
+}
+
+/// Free X/Y placement (#3) on top of the 9-point alignment grid. `imageOffset`
+/// is a signed fraction of the canvas space the card leaves free on each axis:
+/// ±1 moves the card by all of it, toward the right and the bottom when positive.
+extension AnnotationBackgroundSettings {
+    nonisolated static let imageOffsetRange: ClosedRange<CGFloat> = -1...1
+
+    /// The offset the layout applies, gated exactly like alignment: once the
+    /// card leaves the flat plane, camera pan replaces both.
+    var effectiveImageOffset: CGPoint {
+        camera.hasEffect || !usesCanvasLayout ? .zero : imageOffset
     }
 }
 

@@ -280,6 +280,20 @@ the earlier ratio layout as an oracle, and
 [CanvasSizeIntegration.swift](Tests/CanvasSizeIntegration.swift) checks exported pixel
 sizes through the production renderer.
 
+The image offset (`AnnotationBackgroundSettings.imageOffset`) moves the card after
+alignment places it, inside the same layout. Each axis is a signed fraction (-1 to 1) of
+the canvas space the card leaves free; the canvas size never changes, the card stays inside
+the canvas, and on a Fill canvas the offset pans which part of the screenshot shows. It is
+gated like alignment (`effectiveImageOffset` is zero under camera effects or without a
+canvas), and a corner the alignment squares stays square only while the card still touches
+that edge. `StoredBackground` keeps it in the optional `imageOffsetX`/`imageOffsetY` fields,
+omitted at zero, so a preset carries its offset like its alignment. Offset edits are the
+image editor's only undoable background setting: `AnnotationEditorHistory` journals shape,
+image, and offset steps so undo walks them in order, and a slider drag is one step.
+[ImageOffsetCheck.swift](Tests/ImageOffsetCheck.swift) compares zero-offset layouts with
+the alignment-only layout, and [ImageOffsetIntegration.swift](Tests/ImageOffsetIntegration.swift)
+checks exported placement, previews, the sidecar, and undo order.
+
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
 saved project must not overwrite those defaults. No Background retains framing
@@ -453,6 +467,7 @@ with `make test` when production code changes.
 | Interactive native window selection, pixels, staging, preview, and Escape (requires existing Screen Recording permission) | `BETTERSHOT_CHECK_WINDOW_CAPTURE=1 bash Tests/run-exports.sh` |
 | Screenshot Copy/Save and private storage | `BETTERSHOT_CHECK_SCREENSHOT_SAVING=1 bash Tests/run-exports.sh` |
 | Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
+| Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |

@@ -77,7 +77,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         let frameGeometry = AnnotationScreenshotFrameGeometry(
             imageRect: imageRect,
             cardRect: imageRect.insetBy(dx: -borderWidth, dy: -borderWidth),
-            settings: settings
+            settings: settings, cornerMultipliers: layout.cornerRadiusMultipliers(for: settings)
         )
         let clipPath = frameGeometry.imagePath
         let usesSceneBlur = settings.progressiveBlur.isActive

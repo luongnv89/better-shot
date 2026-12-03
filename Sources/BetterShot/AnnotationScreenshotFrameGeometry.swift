@@ -15,10 +15,13 @@ nonisolated struct AnnotationScreenshotFrameGeometry {
     let cardCornerRadii: PerCornerRadii
     let borderWidth: CGFloat
 
+    /// `multipliers` come from the layout the rects were taken from
+    /// (`AnnotationBackgroundLayout.cornerRadiusMultipliers(for:)`).
     init(
         imageRect: CGRect,
         cardRect: CGRect,
-        settings: AnnotationBackgroundSettings
+        settings: AnnotationBackgroundSettings,
+        cornerMultipliers multipliers: AnnotationCornerMultipliers
     ) {
         self.imageRect = imageRect
         self.cardRect = cardRect
@@ -34,7 +37,6 @@ nonisolated struct AnnotationScreenshotFrameGeometry {
         let baseImageRadius = settings.requiresCanvasLayout && settings.fixedCanvasSize?.scaling != .fill
             ? max(0, settings.cornerRadius) * min(imageRect.width, imageRect.height)
             : 0
-        let multipliers = settings.effectiveCanvasAlignment.cornerRadiusMultipliers
         imageCornerRadii = PerCornerRadii(
             topLeft: baseImageRadius * multipliers.topLeft,
             topRight: baseImageRadius * multipliers.topRight,
