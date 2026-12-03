@@ -15,6 +15,7 @@ struct AnnotationBackgroundSettings: Equatable {
     var cornerRadius: CGFloat = 0.018
     var shadow: CGFloat = 0.36
     var shadowStyle: AnnotationShadowStyle = .soft
+    var shadowAdjustments = AnnotationShadowAdjustments()
     var border = AnnotationScreenshotBorderSettings()
     var aspectRatio: AnnotationBackgroundAspectRatio = .auto
     var fixedCanvasSize: AnnotationCanvasSize?

@@ -295,6 +295,22 @@ image, and offset steps so undo walks them in order, and a slider drag is one st
 the alignment-only layout, and [ImageOffsetIntegration.swift](Tests/ImageOffsetIntegration.swift)
 checks exported placement, previews, the sidecar, and undo order.
 
+Manual shadow controls (`AnnotationBackgroundSettings.shadowAdjustments`) act on the
+shadow a style resolves, in `AnnotationShadowStyle.layer(strength:referenceEdge:adjustments:)`,
+the one resolver the exporter, the settled scene preview, and the live canvas backdrop share.
+Blur multiplies the style's radius (0–300%) without changing its drop, Shadow X and Shadow Y
+add an offset of up to ±25% of the card's shorter edge (+X right, +Y down, so offsets follow
+the capture size), and opacity multiplies the style's alpha (0–200%). Core Graphics offsets
+shadows in its y-up base space, so the exporter negates Y while SwiftUI uses it as is. The
+identity values (100%, 0%, 0%, 100%) return the style's shadow unchanged, and
+`StoredBackground` keeps them in the optional `shadowBlur`, `shadowOffsetX`,
+`shadowOffsetY`, and `shadowOpacity` fields, omitted at identity, so older documents,
+presets, and their export cache keys are unchanged; stored values clamp to the slider ranges.
+Like the other background settings except the image offset, they are not undo steps.
+[ShadowControlsCheck.swift](Tests/ShadowControlsCheck.swift) compares identity layers with
+the earlier formula, and [ShadowIntegration.swift](Tests/ShadowIntegration.swift) checks
+shadow pixels in exports and both previews, and the sidecar keys.
+
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
 saved project must not overwrite those defaults. No Background retains framing
@@ -469,6 +485,7 @@ with `make test` when production code changes.
 | Screenshot Copy/Save and private storage | `BETTERSHOT_CHECK_SCREENSHOT_SAVING=1 bash Tests/run-exports.sh` |
 | Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
 | Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
+| Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |

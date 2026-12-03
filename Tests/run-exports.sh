@@ -50,6 +50,17 @@ if [[ "${BETTERSHOT_CHECK_IMAGE_OFFSET:-0}" == "1" ]]; then
     image_offsets
     exit 0
 fi
+shadows() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/ShadowIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/ShadowIntegration"
+    BETTERSHOT_TESTING=1 "$out/ShadowIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_SHADOW:-0}" == "1" ]]; then
+    shadows
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -71,3 +82,4 @@ swiftc -parse-as-library -module-name ExportIntegration -module-cache-path .buil
 BETTERSHOT_TESTING=1 "$out/$program"
 canvas_sizes
 image_offsets
+shadows

@@ -193,8 +193,7 @@ nonisolated enum AnnotationBackgroundRenderer {
                 drawShadow(
                     path: geometry.cardPath,
                     knockoutPath: geometry.cardShadowKnockoutPath,
-                    strength: settings.shadow,
-                    style: settings.shadowStyle,
+                    settings: settings,
                     context: context
                 )
             }
@@ -209,8 +208,7 @@ nonisolated enum AnnotationBackgroundRenderer {
             drawShadow(
                 path: geometry.imagePath,
                 knockoutPath: geometry.imageShadowKnockoutPath,
-                strength: settings.shadow,
-                style: settings.shadowStyle,
+                settings: settings,
                 context: context
             )
         }
@@ -427,14 +425,15 @@ nonisolated enum AnnotationBackgroundRenderer {
     private static func drawShadow(
         path: CGPath,
         knockoutPath: CGPath,
-        strength: CGFloat,
-        style: AnnotationShadowStyle,
+        settings: AnnotationBackgroundSettings,
         context: CGContext
     ) {
         let rect = path.boundingBoxOfPath
-        guard let layer = style.layer(
-            strength: strength,
-            referenceEdge: min(rect.width, rect.height)
+        let referenceEdge = min(rect.width, rect.height)
+        guard let layer = settings.shadowStyle.layer(
+            strength: settings.shadow,
+            referenceEdge: referenceEdge,
+            adjustments: settings.shadowAdjustments
         ) else {
             return
         }
@@ -447,8 +446,10 @@ nonisolated enum AnnotationBackgroundRenderer {
         context.addPath(exterior)
         context.clip(using: .evenOdd)
 
+        // Core Graphics offsets shadows in its y-up base space, so +Y (down) flips.
+        let offset = CGSize(width: layer.xOffset, height: -layer.yOffset)
         context.setShadow(
-            offset: CGSize(width: 0, height: -layer.yOffset),
+            offset: offset,
             blur: layer.coreGraphicsBlur,
             color: NSColor.black.withAlphaComponent(layer.alpha).cgColor
         )
