@@ -61,6 +61,17 @@ if [[ "${BETTERSHOT_CHECK_SHADOW:-0}" == "1" ]]; then
     shadows
     exit 0
 fi
+background_noise() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/BackgroundNoiseIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/BackgroundNoiseIntegration"
+    BETTERSHOT_TESTING=1 "$out/BackgroundNoiseIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_NOISE:-0}" == "1" ]]; then
+    background_noise
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -83,3 +94,4 @@ BETTERSHOT_TESTING=1 "$out/$program"
 canvas_sizes
 image_offsets
 shadows
+background_noise

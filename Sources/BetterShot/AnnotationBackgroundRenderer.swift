@@ -65,7 +65,7 @@ nonisolated enum AnnotationBackgroundRenderer {
 
         let canvasRect = CGRect(x: 0, y: 0, width: width, height: height)
         context.interpolationQuality = .high
-        drawBackground(settings.style, in: canvasRect, context: context)
+        drawFill(settings, canvasSize: layout.canvasSize, in: canvasRect, context: context)
 
         let borderWidth = settings.screenshotBorderThickness(for: contentSize) * layout.contentScale
         let imageRect = settings.fixedCanvasSize == nil ? pixelAlignedImageRect(
@@ -275,7 +275,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         context.restoreGState()
     }
 
-    private static func drawBackground(
+    static func drawBackground(
         _ style: AnnotationBackgroundStyle,
         in rect: CGRect,
         context: CGContext

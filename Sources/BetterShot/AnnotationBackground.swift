@@ -11,6 +11,8 @@ import SwiftUI
 
 struct AnnotationBackgroundSettings: Equatable {
     var style: AnnotationBackgroundStyle = .none
+    /// Film grain over the fill, from 0 (off) to 1. Drawn only with a background.
+    var noise: CGFloat = 0
     var padding: CGFloat = 0.08
     var cornerRadius: CGFloat = 0.018
     var shadow: CGFloat = 0.36
@@ -25,6 +27,8 @@ struct AnnotationBackgroundSettings: Equatable {
     var camera = AnnotationCameraSettings()
     var progressiveBlur = AnnotationProgressiveBlurSettings()
     var watermark = AnnotationWatermarkSettings()
+
+    nonisolated static let noiseRange: ClosedRange<CGFloat> = 0...1
 
     var isEnabled: Bool {
         style != .none

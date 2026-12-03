@@ -25,6 +25,7 @@ struct AnnotationBackgroundInspector: View {
     @Bindable var wallpaperStore: AnnotationWallpaperStore
     let onEditorAction: () -> Void
     let onPickWallpaper: () -> Void
+    var onNoiseEditingChanged: (Bool) -> Void = { _ in }
 
     private let swatchColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 8)
     @State private var selectedFillLibrary = AnnotationBackgroundFillLibrary.color
@@ -61,6 +62,8 @@ struct AnnotationBackgroundInspector: View {
 
             selectedFillPicker
                 .transition(.opacity)
+
+            AnnotationBackgroundNoiseControl(settings: $settings, onEditingChanged: onNoiseEditingChanged)
 
             innerDivider
 

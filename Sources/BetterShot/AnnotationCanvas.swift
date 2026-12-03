@@ -305,7 +305,7 @@ struct AnnotationCanvas: View {
     ) -> some View {
         ZStack(alignment: .topLeading) {
             if showsBackground {
-                AnnotationBackgroundStageFill(style: backgroundStyle)
+                AnnotationBackgroundStageFill(style: backgroundStyle, noise: model.backgroundSettings.noise)
                     .frame(width: canvasFrame.width, height: canvasFrame.height)
                     .position(x: canvasFrame.midX, y: canvasFrame.midY)
             }

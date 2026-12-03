@@ -45,7 +45,7 @@ struct AnnotationEditorInspector: View {
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var expandedAdvancedSections: Set<AnnotationInspectorAdvancedSection> = AnnotationInspectorSectionState.loadExpandedSections()
 
-    /// Background edits go through the model so an offset change is an undo step.
+    /// Background edits go through the model so offset and noise changes are undo steps.
     private var backgroundSettings: Binding<AnnotationBackgroundSettings> {
         Binding(get: { model.backgroundSettings }, set: { model.updateBackgroundSettings($0) })
     }
@@ -70,7 +70,8 @@ struct AnnotationEditorInspector: View {
                             settings: backgroundSettings,
                             wallpaperStore: wallpaperStore,
                             onEditorAction: onEditorAction,
-                            onPickWallpaper: onPickWallpaper
+                            onPickWallpaper: onPickWallpaper,
+                            onNoiseEditingChanged: { model.setBackgroundNoiseEditing($0) }
                         )
 
                         AnnotationImageOffsetControls(settings: backgroundSettings) { isEditing in
