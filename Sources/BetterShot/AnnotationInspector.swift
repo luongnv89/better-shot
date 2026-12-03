@@ -13,6 +13,7 @@ enum AnnotationEditorFocusedField: Hashable {
 }
 
 private enum AnnotationInspectorAdvancedSection: String, Hashable, CaseIterable {
+    case deviceFrame
     case camera
     case progressiveBlur
     case background
@@ -79,6 +80,12 @@ struct AnnotationEditorInspector: View {
                         }
                     }
                 }
+
+                AnnotationDeviceFrameSection(
+                    model: model,
+                    isExpanded: expansionBinding(for: .deviceFrame),
+                    onEditorAction: onEditorAction
+                )
 
                 InspectorDisclosureSection(
                     title: "Camera",

@@ -83,6 +83,17 @@ if [[ "${BETTERSHOT_CHECK_DEVICE_FRAME:-0}" == "1" ]]; then
     device_frames
     exit 0
 fi
+device_frame_picker() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/DeviceFramePickerIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/DeviceFramePickerIntegration"
+    BETTERSHOT_TESTING=1 "$out/DeviceFramePickerIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_DEVICE_FRAME_PICKER:-0}" == "1" ]]; then
+    device_frame_picker
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -107,3 +118,4 @@ image_offsets
 shadows
 background_noise
 device_frames
+device_frame_picker

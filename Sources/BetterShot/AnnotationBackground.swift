@@ -27,8 +27,10 @@ struct AnnotationBackgroundSettings: Equatable {
     var camera = AnnotationCameraSettings()
     var progressiveBlur = AnnotationProgressiveBlurSettings()
     var watermark = AnnotationWatermarkSettings()
-    /// Chrome drawn around the screenshot (#7). In memory only for now.
+    /// Chrome drawn around the screenshot (#7), chosen in the Device Frame section (#8).
     var deviceFrame: AnnotationDeviceFrame = .none
+    /// The MacBook display's padding and fill (#8); kept for other frames.
+    var deviceFrameDisplay = AnnotationDeviceFrameDisplay()
 
     nonisolated static let noiseRange: ClosedRange<CGFloat> = 0...1
 
@@ -59,7 +61,23 @@ struct AnnotationBackgroundSettings: Equatable {
     /// The frame's parts around a screenshot of `contentSize` pixels, or
     /// `nil` when no frame is drawn.
     nonisolated func deviceFrameMetrics(for contentSize: CGSize) -> AnnotationDeviceFrameMetrics? {
-        AnnotationDeviceFrameMetrics(kind: effectiveDeviceFrame, contentSize: contentSize)
+        AnnotationDeviceFrameMetrics(kind: effectiveDeviceFrame, contentSize: contentSize,
+                                     displayPadding: deviceFrameDisplay.padding)
+    }
+
+    /// The MacBook display shows the canvas background, when there is one.
+    nonisolated var showsBackgroundInDisplay: Bool {
+        if case .none = style { return false }
+        return effectiveDeviceFrame == .macBook && deviceFrameDisplay.reusesBackground
+    }
+
+    /// The frame and its display options, as one undo value.
+    var deviceFrameSelection: AnnotationDeviceFrameSelection {
+        get { AnnotationDeviceFrameSelection(kind: deviceFrame, display: deviceFrameDisplay) }
+        set {
+            deviceFrame = newValue.kind
+            deviceFrameDisplay = newValue.display
+        }
     }
 
     /// Once the card leaves the flat plane, "stuck" edges no longer describe

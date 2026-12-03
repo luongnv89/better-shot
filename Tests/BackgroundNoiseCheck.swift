@@ -327,6 +327,8 @@ struct NoiseHistorySimulation {
             precondition(last == "n", "undo order broke: noise for \(last)")
             history.pushRedo(.backgroundNoise(noise))
             noise = previous
+        case .deviceFrame:
+            preconditionFailure("no frame steps here")
         }
         undone.append(last)
     }
@@ -346,6 +348,8 @@ struct NoiseHistorySimulation {
         case .backgroundNoise(let value):
             history.pushUndo(.backgroundNoise(noise))
             noise = value
+        case .deviceFrame:
+            preconditionFailure("no frame steps here")
         }
         made.append(next)
     }

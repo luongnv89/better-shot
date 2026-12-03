@@ -40,6 +40,32 @@ nonisolated enum AnnotationDeviceFrame: String, CaseIterable, Identifiable, Send
     }
 }
 
+/// The MacBook display's options (#8). Padding opens room between the
+/// screenshot and the bezel, so the screenshot reads as a window on the
+/// screen. That room is the screen's black, or the canvas background when
+/// `reusesBackground` is on and there is a background to show.
+nonisolated struct AnnotationDeviceFrameDisplay: Equatable, Sendable {
+    /// Room on each side of the screenshot, as a share of the frame's unit
+    /// length (`AnnotationDeviceFrame.unit`), so it keeps its proportion at
+    /// any capture size.
+    var padding: CGFloat = 0
+    var reusesBackground = false
+
+    static let paddingRange: ClosedRange<CGFloat> = 0...0.2
+
+    /// A finite padding inside `paddingRange`; anything unreadable is none.
+    static func clampedPadding(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return 0 }
+        return min(max(value, paddingRange.lowerBound), paddingRange.upperBound)
+    }
+}
+
+/// Everything the Device Frame section edits, as one undo value.
+nonisolated struct AnnotationDeviceFrameSelection: Equatable, Sendable {
+    var kind: AnnotationDeviceFrame = .none
+    var display = AnnotationDeviceFrameDisplay()
+}
+
 /// Chrome widths on each edge of the screenshot, in the units of the space
 /// they were made for (screenshot pixels from `metrics`).
 nonisolated struct AnnotationDeviceFrameInsets: Equatable, Sendable {
@@ -96,9 +122,12 @@ nonisolated struct AnnotationDeviceFrameMetrics: Equatable, Sendable {
     let overhang: CGFloat
     /// MacBook base height.
     let base: CGFloat
+    /// Room between the screenshot and the MacBook bezel (#8); 0 otherwise.
+    let display: CGFloat
 
     /// `nil` for `.none` and for a screenshot with no area.
-    init?(kind: AnnotationDeviceFrame, contentSize: CGSize) {
+    /// `displayPadding` is a share of `unit` and applies to the MacBook only.
+    init?(kind: AnnotationDeviceFrame, contentSize: CGSize, displayPadding: CGFloat = 0) {
         let unit = AnnotationDeviceFrame.unit(for: contentSize)
         guard kind.isVisible, unit > 0 else { return nil }
         func pixels(_ fraction: CGFloat) -> CGFloat { unit * fraction }
@@ -113,23 +142,26 @@ nonisolated struct AnnotationDeviceFrameMetrics: Equatable, Sendable {
             chin = bezel
             overhang = 0
             base = 0
+            display = 0
         case .macBook:
             bezel = pixels(0.012)
             top = pixels(0.02)
             chin = pixels(0.016)
             overhang = pixels(0.05)
             base = pixels(0.028)
+            display = pixels(AnnotationDeviceFrameDisplay.clampedPadding(displayPadding))
         case .terminal:
             bezel = 0
             top = pixels(0.024)
             chin = 0
             overhang = 0
             base = 0
+            display = 0
         }
     }
 
     private init(kind: AnnotationDeviceFrame, unit: CGFloat, bezel: CGFloat, top: CGFloat,
-                 chin: CGFloat, overhang: CGFloat, base: CGFloat) {
+                 chin: CGFloat, overhang: CGFloat, base: CGFloat, display: CGFloat) {
         self.kind = kind
         self.unit = unit
         self.bezel = bezel
@@ -137,16 +169,19 @@ nonisolated struct AnnotationDeviceFrameMetrics: Equatable, Sendable {
         self.chin = chin
         self.overhang = overhang
         self.base = base
+        self.display = display
     }
 
     var insets: AnnotationDeviceFrameInsets {
-        AnnotationDeviceFrameInsets(top: top, left: overhang + bezel, bottom: chin + base, right: overhang + bezel)
+        AnnotationDeviceFrameInsets(top: top + display, left: overhang + bezel + display,
+                                    bottom: chin + base + display, right: overhang + bezel + display)
     }
 
     /// The same frame in a space `scale` times larger (a fixed canvas, a zoomed preview).
     func scaled(by scale: CGFloat) -> AnnotationDeviceFrameMetrics {
         AnnotationDeviceFrameMetrics(kind: kind, unit: unit * scale, bezel: bezel * scale, top: top * scale,
-                                     chin: chin * scale, overhang: overhang * scale, base: base * scale)
+                                     chin: chin * scale, overhang: overhang * scale, base: base * scale,
+                                     display: display * scale)
     }
 }
 
@@ -172,9 +207,31 @@ nonisolated struct AnnotationDeviceFrameGeometry {
 
     // MARK: Screen
 
-    /// Corner radii for the screenshot clip, by visual corner.
+    /// The lid's screen opening: the screenshot plus the MacBook's display
+    /// padding (#8). Without padding it is the screenshot itself.
+    var displayRect: CGRect {
+        metrics.display > 0 ? screenRect.insetBy(dx: -metrics.display, dy: -metrics.display) : screenRect
+    }
+
+    var displayPath: CGPath {
+        let radii = displayRadii
+        return Self.roundedRect(displayRect, topLeft: radii.top, topRight: radii.top,
+                                bottomLeft: radii.bottom, bottomRight: radii.bottom)
+    }
+
+    /// Corner radii for the screenshot clip, by visual corner. Inside a
+    /// padded display they stay concentric with the display's corners.
     var screenRadii: Corners {
+        let display = displayRadii
+        guard metrics.display > 0 else { return display }
         let limit = min(screenRect.width, screenRect.height) / 2
+        return Corners(top: min(max(0, display.top - metrics.display), limit),
+                       bottom: min(max(0, display.bottom - metrics.display), limit))
+    }
+
+    /// Corner radii for the screen opening, by visual corner.
+    var displayRadii: Corners {
+        let limit = min(displayRect.width, displayRect.height) / 2
         switch kind {
         case .none:
             return Corners(top: 0, bottom: 0)
@@ -230,8 +287,9 @@ nonisolated struct AnnotationDeviceFrameGeometry {
     var bodyRadius: CGFloat { screenRadii.top + metrics.bezel }
 
     var lidRect: CGRect {
-        CGRect(x: screenRect.minX - metrics.bezel, y: frameRect.minY,
-               width: screenRect.width + metrics.bezel * 2, height: metrics.top + screenRect.height + metrics.chin)
+        let display = displayRect
+        return CGRect(x: display.minX - metrics.bezel, y: frameRect.minY,
+                      width: display.width + metrics.bezel * 2, height: metrics.top + display.height + metrics.chin)
     }
 
     var baseRect: CGRect {

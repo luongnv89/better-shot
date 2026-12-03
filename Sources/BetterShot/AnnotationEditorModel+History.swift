@@ -51,6 +51,10 @@ extension AnnotationEditorModel {
             editHistory.pushRedo(.backgroundNoise(backgroundSettings.noise))
             backgroundSettings.noise = noise
             return true
+        case .deviceFrame(let selection):
+            editHistory.pushRedo(.deviceFrame(backgroundSettings.deviceFrameSelection))
+            backgroundSettings.deviceFrameSelection = selection
+            return true
         }
         editHistory.pushRedo(step)
         return true
@@ -78,22 +82,38 @@ extension AnnotationEditorModel {
             editHistory.pushUndo(.backgroundNoise(backgroundSettings.noise))
             backgroundSettings.noise = noise
             return true
+        case .deviceFrame(let selection):
+            editHistory.pushUndo(.deviceFrame(backgroundSettings.deviceFrameSelection))
+            backgroundSettings.deviceFrameSelection = selection
+            return true
         }
         editHistory.pushUndo(step)
         return true
     }
 
-    // MARK: - Image offset and noise
+    // MARK: - Image offset, noise and device frame
 
-    /// The background inspector's edits. A changed image offset or noise amount
-    /// becomes an undo step; the other background settings are not undoable yet.
+    /// The background inspector's edits. A changed image offset, noise amount
+    /// or device frame becomes an undo step; the other background settings are
+    /// not undoable yet.
     func updateBackgroundSettings(_ settings: AnnotationBackgroundSettings) {
         let previous = backgroundSettings
         backgroundSettings = settings
         let offsetStep = editHistory.offsetChanged(from: previous.imageOffset, to: settings.imageOffset)
         let noiseStep = editHistory.valueChanged(from: .backgroundNoise(previous.noise),
                                                  to: .backgroundNoise(settings.noise))
-        if offsetStep || noiseStep {
+        let frameStep = editHistory.valueChanged(from: .deviceFrame(previous.deviceFrameSelection),
+                                                 to: .deviceFrame(settings.deviceFrameSelection))
+        if offsetStep || noiseStep || frameStep {
+            imageRedoStack.removeAll()
+        }
+    }
+
+    /// Brackets a Display Padding slider drag so the whole drag undoes in one step.
+    func setDeviceFrameEditing(_ isEditing: Bool) {
+        if isEditing {
+            editHistory.beginDrag(from: .deviceFrame(backgroundSettings.deviceFrameSelection))
+        } else if editHistory.endDrag(at: .deviceFrame(backgroundSettings.deviceFrameSelection)) {
             imageRedoStack.removeAll()
         }
     }

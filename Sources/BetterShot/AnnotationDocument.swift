@@ -88,6 +88,11 @@ struct StoredBackground: Codable, Equatable {
     var shadowOpacity: Double?
     /// Background grain, present only when it is on, for the same reason.
     var noise: Double?
+    /// The device frame and the MacBook display options (#8), each present
+    /// only when set, for the same reason. An unknown frame loads as none.
+    var deviceFrame: String?
+    var displayPadding: Double?
+    var displayReusesBackground: Bool?
 
     init(_ settings: AnnotationBackgroundSettings) {
         switch settings.style {
@@ -123,6 +128,9 @@ struct StoredBackground: Codable, Equatable {
         shadowOffsetY = shadowAdjustments.offsetY == 0 ? nil : Double(shadowAdjustments.offsetY)
         shadowOpacity = shadowAdjustments.opacity == 1 ? nil : Double(shadowAdjustments.opacity)
         noise = settings.noise == 0 ? nil : Double(settings.noise)
+        deviceFrame = settings.deviceFrame.isVisible ? settings.deviceFrame.rawValue : nil
+        displayPadding = settings.deviceFrameDisplay.padding == 0 ? nil : Double(settings.deviceFrameDisplay.padding)
+        displayReusesBackground = settings.deviceFrameDisplay.reusesBackground ? true : nil
     }
 
     var settings: AnnotationBackgroundSettings {
@@ -174,6 +182,11 @@ struct StoredBackground: Codable, Equatable {
             opacity: Self.shadowAdjustment(shadowOpacity, range: AnnotationShadowAdjustments.opacityRange, identity: 1)
         )
         output.noise = Self.noise(noise)
+        output.deviceFrame = deviceFrame.flatMap(AnnotationDeviceFrame.init(rawValue:)) ?? .none
+        output.deviceFrameDisplay = AnnotationDeviceFrameDisplay(
+            padding: displayPadding.map { AnnotationDeviceFrameDisplay.clampedPadding(CGFloat($0)) } ?? 0,
+            reusesBackground: displayReusesBackground ?? false
+        )
         return output
     }
 

@@ -63,6 +63,9 @@ extension AnnotationBackgroundSettings {
         if !comparable.border.isEnabled {
             comparable.border = AnnotationScreenshotBorderSettings()
         }
+        if comparable.deviceFrame != .macBook {
+            comparable.deviceFrameDisplay = AnnotationDeviceFrameDisplay()
+        }
         return comparable
     }
 
