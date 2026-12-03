@@ -281,9 +281,10 @@ the earlier ratio layout as an oracle, and
 sizes through the production renderer.
 
 The image offset (`AnnotationBackgroundSettings.imageOffset`) moves the card after
-alignment places it, inside the same layout. Each axis is a signed fraction (-1 to 1) of
-the canvas space the card leaves free; the canvas size never changes, the card stays inside
-the canvas, and on a Fill canvas the offset pans which part of the screenshot shows. It is
+alignment places it, inside the same layout. On each axis -1 reaches the left or top canvas
+edge, +1 the right or bottom edge, 0 keeps the aligned position, and values between move in
+proportion. The canvas size never changes, the card stays inside the canvas, and on a Fill
+canvas the offset pans which part of the screenshot shows. It is
 gated like alignment (`effectiveImageOffset` is zero under camera effects or without a
 canvas), and a corner the alignment squares stays square only while the card still touches
 that edge. `StoredBackground` keeps it in the optional `imageOffsetX`/`imageOffsetY` fields,

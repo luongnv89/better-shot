@@ -102,6 +102,13 @@ enum ImageOffsetCheck {
                              && card.maxX <= canvas.width + 0.001 && card.maxY <= canvas.height + 0.001,
                              "the card must stay inside the canvas, got \(card) on \(canvas)")
             }
+            // ±100% reaches the canvas edges from every alignment, and a Fill card's far side.
+            var extreme = settings
+            extreme.imageOffset = CGPoint(x: -1, y: 1)
+            let extremeCard = AnnotationBackgroundLayout.make(contentSize: content, settings: extreme).cardRect
+            precondition(abs(extremeCard.minX - min(0, canvas.width - card.width)) <= 0.5
+                         && abs(extremeCard.minY - max(0, canvas.height - card.height)) <= 0.5,
+                         "±100% must reach the edges, got \(extremeCard) on \(canvas)")
             // A larger offset never moves the card the other way.
             var further = settings
             further.imageOffset.x = min(1, settings.imageOffset.x + 0.25)
@@ -129,8 +136,8 @@ enum ImageOffsetCheck {
         settings.imageOffset.x = 0.25
         settings.imageOffset.y = 0
         let quarter = AnnotationBackgroundLayout.make(contentSize: content, settings: settings)
-        // 8% of 1000 px padding on each side leaves 160 px; a quarter of it is 40 px.
-        precondition(quarter.cardRect.minX == centered.cardRect.minX + 40
+        // 8% of 1000 px padding on each side leaves 80 px to the right edge; a quarter of it is 20 px.
+        precondition(quarter.cardRect.minX == centered.cardRect.minX + 20
                      && quarter.cardRect.minY == centered.cardRect.minY,
                      "+25% X must move the card a quarter of the free space, got \(quarter.cardRect)")
 
@@ -173,25 +180,23 @@ enum ImageOffsetCheck {
         settings.alignment = .topLeading
         settings.imageOffset.x = 0.5
         var layout = AnnotationBackgroundLayout.make(contentSize: content, settings: settings)
-        precondition(layout.cornerRadiusMultipliers(for: settings) == corners(0, 0, 1, 1),
+        precondition(layout.cornerRadiusMultipliers(for: settings) == corners((0, 0), (1, 1)),
                      "moved off the left edge, only the top corners stay square")
         settings.imageOffset.y = 0.5
         layout = AnnotationBackgroundLayout.make(contentSize: content, settings: settings)
-        precondition(layout.cornerRadiusMultipliers(for: settings) == corners(1, 1, 1, 1),
+        precondition(layout.cornerRadiusMultipliers(for: settings) == corners((1, 1), (1, 1)),
                      "a floating card rounds every corner")
         settings.alignment = .center
         settings.imageOffset.x = -1
         settings.imageOffset.y = -1
         layout = AnnotationBackgroundLayout.make(contentSize: content, settings: settings)
         precondition(layout.cardRect.minX == 0 && layout.cardRect.minY == 0)
-        precondition(layout.cornerRadiusMultipliers(for: settings) == corners(1, 1, 1, 1),
+        precondition(layout.cornerRadiusMultipliers(for: settings) == corners((1, 1), (1, 1)),
                      "offset alone never squares corners; only alignment does")
     }
 
-    static func corners(_ topLeft: CGFloat, _ topRight: CGFloat, _ bottomLeft: CGFloat,
-                        _ bottomRight: CGFloat) -> AnnotationCornerMultipliers {
-        AnnotationCornerMultipliers(topLeft: topLeft, topRight: topRight,
-                                    bottomLeft: bottomLeft, bottomRight: bottomRight)
+    static func corners(_ top: (CGFloat, CGFloat), _ bottom: (CGFloat, CGFloat)) -> AnnotationCornerMultipliers {
+        AnnotationCornerMultipliers(topLeft: top.0, topRight: top.1, bottomLeft: bottom.0, bottomRight: bottom.1)
     }
 
     // MARK: - History

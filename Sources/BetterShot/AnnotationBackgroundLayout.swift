@@ -104,11 +104,11 @@ nonisolated struct AnnotationBackgroundLayout {
         )
     }
 
-    /// Moves an aligned card origin by the image offset times the canvas space
-    /// the card leaves free on each axis, then keeps the card inside the
-    /// canvas. A Fill card is larger than its canvas, so there the offset pans
-    /// which part shows and the card still covers the canvas. A zero offset
-    /// keeps the aligned origin exactly.
+    /// Moves an aligned card origin by the image offset: on each axis -1 reaches
+    /// the left or top canvas edge, +1 the right or bottom edge, values between
+    /// move in proportion, and 0 keeps the aligned origin exactly. A Fill card
+    /// is larger than its canvas, so there the offset pans which part shows and
+    /// the card still covers the canvas.
     static func offsetOrigin(_ aligned: CGPoint, offset: CGPoint, canvasSize: CGSize, cardSize: CGSize) -> CGPoint {
         CGPoint(
             x: offsetCoordinate(aligned.x, offset: offset.x, slack: canvasSize.width - cardSize.width),
@@ -118,9 +118,12 @@ nonisolated struct AnnotationBackgroundLayout {
 
     private static func offsetCoordinate(_ aligned: CGFloat, offset: CGFloat, slack: CGFloat) -> CGFloat {
         guard offset != 0, offset.isFinite else { return aligned }
+        let lower = min(0, slack)
+        let upper = max(0, slack)
         let range = AnnotationBackgroundSettings.imageOffsetRange
-        let moved = (aligned + min(max(offset, range.lowerBound), range.upperBound) * abs(slack)).rounded()
-        return min(max(moved, min(0, slack)), max(0, slack))
+        let fraction = min(max(offset, range.lowerBound), range.upperBound)
+        let travel = max(0, fraction < 0 ? aligned - lower : upper - aligned)
+        return min(max((aligned + fraction * travel).rounded(), lower), upper)
     }
 
     /// The alignment squares the corners on the edges it sticks to; once the
@@ -203,9 +206,9 @@ extension AnnotationBackgroundAlignment {
     }
 }
 
-/// Free X/Y placement (#3) on top of the 9-point alignment grid. `imageOffset`
-/// is a signed fraction of the canvas space the card leaves free on each axis:
-/// ±1 moves the card by all of it, toward the right and the bottom when positive.
+/// Free X/Y placement (#3) on top of the 9-point alignment grid. On each axis
+/// `imageOffset` runs from -1 (the left or top canvas edge) through 0 (where the
+/// alignment puts the card) to +1 (the right or bottom edge).
 extension AnnotationBackgroundSettings {
     nonisolated static let imageOffsetRange: ClosedRange<CGFloat> = -1...1
 
