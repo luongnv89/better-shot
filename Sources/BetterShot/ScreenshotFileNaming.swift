@@ -106,6 +106,24 @@ nonisolated enum ScreenshotFileNaming {
             .appendingPathExtension(pathExtension)
     }
 
+    /// A batch-resized copy of `sourceURL`: `shot.jpg` at 1280 × 800 becomes
+    /// `shot-1280x800.png`, so the copy sorts beside its source and names its
+    /// size. The source's name is sanitised like a rendered template; a name
+    /// with nothing left falls back to `defaultTemplate`.
+    static func resizedFileName(
+        of sourceURL: URL,
+        width: Int,
+        height: Int,
+        extension pathExtension: String = "png",
+        context: Context = Context()
+    ) -> String {
+        let stem = sanitized(sourceURL.deletingPathExtension().lastPathComponent)
+        let base = stem.isEmpty ? sanitized(render(defaultTemplate, context: context)) : stem
+        let ext = sanitized(pathExtension)
+        let name = "\(base)-\(width)x\(height)"
+        return ext.isEmpty ? name : "\(name).\(ext)"
+    }
+
     /// `sourceURL`'s file name carrying `pathExtension` instead of its own.
     static func fileName(of sourceURL: URL, extension pathExtension: String) -> String {
         sourceURL.deletingPathExtension().appendingPathExtension(pathExtension).lastPathComponent

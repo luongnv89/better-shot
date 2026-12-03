@@ -19,8 +19,28 @@ enum FileNamingCheck {
         checkKind(date: date)
         checkCounterSpending()
         checkUniqueURL()
+        checkResizedFileName()
 
-        print("file naming: 10 groups checked")
+        print("file naming: 11 groups checked")
+    }
+
+    /// Batch resize (#11) names each copy after its source and target size.
+    private static func checkResizedFileName() {
+        let size = { (path: String) in
+            ScreenshotFileNaming.resizedFileName(of: URL(fileURLWithPath: path), width: 2778, height: 1284)
+        }
+        precondition(size("/tmp/Screen Shot 2026.10.11.jpeg") == "Screen Shot 2026.10.11-2778x1284.png")
+        precondition(size("/tmp/archive.tar.gz") == "archive.tar-2778x1284.png", "only the last extension goes")
+        precondition(size("/tmp/no-extension") == "no-extension-2778x1284.png")
+        precondition(size("/tmp/.hidden.png") == "hidden-2778x1284.png", "a resized copy is never hidden")
+        precondition(size("/tmp/a:b*c?.png") == "abc-2778x1284.png", "illegal characters are stripped")
+        let fallback = size("/tmp/....png")
+        precondition(fallback.hasPrefix("BetterShot_") && fallback.hasSuffix("-2778x1284.png"),
+                     "a name with nothing left falls back to the default template, got \(fallback)")
+        let long = size("/tmp/" + String(repeating: "x", count: 300) + ".png")
+        precondition(long.utf8.count < 255, "names stay under the file-system limit")
+        precondition(ScreenshotFileNaming.resizedFileName(of: URL(fileURLWithPath: "/tmp/a.png"), width: 1, height: 2,
+                                                          extension: "") == "a-1x2")
     }
 
     /// Two captures can render the same name; the second must not overwrite the first.
