@@ -93,13 +93,6 @@ nonisolated enum AnnotationCanvasScaling: String, CaseIterable, Identifiable, Se
         case .fill: "Fill"
         }
     }
-
-    var help: String {
-        switch self {
-        case .fit: "Show the whole screenshot inside the canvas padding"
-        case .fill: "Cover the whole canvas, cropping the screenshot's edges"
-        }
-    }
 }
 
 /// An exact output size in pixels. Set on `AnnotationBackgroundSettings`, it
