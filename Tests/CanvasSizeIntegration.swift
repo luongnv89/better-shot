@@ -114,16 +114,30 @@ struct CanvasSizeIntegration {
             precondition(alpha(of: exact, column: column, row: row) == 255,
                          "Fill must cover the canvas corner (\(column), \(row))")
         }
+        // A white border would otherwise ring the canvas edges; Fill shows the screenshot there.
+        settings.border.isEnabled = true
+        let bordered = try exporter.export(settings)
+        for (column, row, isRed) in [(0, 0, true), (0, 719, true), (1279, 0, false), (1279, 719, false)] {
+            let pixel = rgba(of: bordered, column: column, row: row)
+            let isScreenshot = isRed ? pixel[0] > 150 && pixel[2] < 100 : pixel[2] > 150 && pixel[0] < 100
+            precondition(isScreenshot, "Fill must draw no border at (\(column), \(row)), got \(pixel)")
+        }
     }
 
-    /// Alpha of one pixel, counting rows from the top.
     static func alpha(of image: CGImage, column: Int, row: Int) -> UInt8 {
+        rgba(of: image, column: column, row: row)[3]
+    }
+
+    /// Red, green, blue, and alpha of one pixel, counting rows from the top.
+    static func rgba(of image: CGImage, column: Int, row: Int) -> [UInt8] {
         let context = CGContext(
             data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
             bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return context.data!.assumingMemoryBound(to: UInt8.self)[(row * image.width + column) * 4 + 3]
+        let offset = (row * image.width + column) * 4
+        let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<4).map { bytes[offset + $0] }
     }
 
     static func checkPreviewProportions(_ image: CGImage) throws {

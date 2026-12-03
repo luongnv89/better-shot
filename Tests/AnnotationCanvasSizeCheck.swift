@@ -96,9 +96,11 @@ enum AnnotationCanvasSizeCheck {
         checkPresetTable()
         var generator = SeededGenerator(seed: 0x0002_CA75)
         checkClamping()
+        checkTypedSizes()
+        checkFillDropsBorder()
         checkFixedSizes(&generator)
         checkRatioLayoutsUnchanged(&generator)
-        print("canvas sizes: 8 presets, clamping, 3000 fixed and 3000 ratio layouts")
+        print("canvas sizes: 8 presets, clamping, typed sizes, borderless Fill, 3000 fixed and 3000 ratio layouts")
     }
 
     static func checkPresetTable() {
@@ -134,6 +136,64 @@ enum AnnotationCanvasSizeCheck {
                          "a 1 × 1 \(scaling) canvas needs a usable scale, got \(layout.contentScale)")
             precondition(layout.imageRect.width > 0 && layout.imageRect.height > 0)
         }
+    }
+
+    struct TypedCase {
+        let width: String
+        let height: String
+        let expected: Result<AnnotationCanvasSize, AnnotationCanvasSize.EntryError>
+    }
+
+    /// Typed Custom Size text is accepted only inside 1...8192 and never clamped.
+    static func checkTypedSizes() {
+        let outOfRange = "Each side must be 1 to 8192 pixels."
+        let notWholePixels = "Enter a whole number of pixels for each side."
+        let cases: [TypedCase] = [
+            TypedCase(width: "1", height: "8192", expected: .success(AnnotationCanvasSize(width: 1, height: 8192))),
+            TypedCase(width: "8192", height: "1", expected: .success(AnnotationCanvasSize(width: 8192, height: 1))),
+            TypedCase(width: "0333", height: "777", expected: .success(AnnotationCanvasSize(width: 333, height: 777))),
+            TypedCase(width: "0", height: "800", expected: .failure(.outOfRange)),
+            TypedCase(width: "1280", height: "0", expected: .failure(.outOfRange)),
+            TypedCase(width: "8193", height: "800", expected: .failure(.outOfRange)),
+            TypedCase(width: "1280", height: "99999", expected: .failure(.outOfRange)),
+            TypedCase(width: "-5", height: "800", expected: .failure(.outOfRange)),
+            TypedCase(width: "", height: "800", expected: .failure(.notWholePixels)),
+            TypedCase(width: "1280", height: "", expected: .failure(.notWholePixels)),
+            TypedCase(width: "12.5", height: "800", expected: .failure(.notWholePixels)),
+            TypedCase(width: " 1280", height: "800", expected: .failure(.notWholePixels)),
+            TypedCase(width: "١٢٨٠", height: "800", expected: .failure(.notWholePixels)),
+            TypedCase(width: "1280px", height: "800", expected: .failure(.notWholePixels))
+        ]
+        for entry in cases {
+            let parsed = AnnotationCanvasSize.parse(width: entry.width, height: entry.height)
+            precondition(parsed == entry.expected,
+                         "typed \(entry.width) × \(entry.height) gave \(parsed), expected \(entry.expected)")
+        }
+        precondition(AnnotationCanvasSize.EntryError.outOfRange.message == outOfRange)
+        precondition(AnnotationCanvasSize.EntryError.notWholePixels.message == notWholePixels)
+    }
+
+    /// Fill covers the canvas with the screenshot itself, so a visible border
+    /// has no ring; Fit keeps the ring at the border's scaled thickness.
+    static func checkFillDropsBorder() {
+        var settings = AnnotationBackgroundSettings()
+        settings.style = .solid(.graphite)
+        settings.border.isEnabled = true
+        settings.border.thickness = 0.05
+        let content = CGSize(width: 1920, height: 1080)
+        let canvas = CGRect(x: 0, y: 0, width: 1280, height: 720)
+        settings.fixedCanvasSize = AnnotationCanvasSize(width: 1280, height: 720, scaling: .fill)
+        let filled = AnnotationBackgroundLayout.make(contentSize: content, settings: settings)
+        precondition(filled.imageRect == canvas && filled.cardRect == canvas,
+                     "Fill must make the screenshot the whole canvas, got image \(filled.imageRect)")
+        precondition(settings.screenshotBorderThickness(for: content) == 0, "Fill draws no border")
+
+        settings.fixedCanvasSize?.scaling = .fit
+        let fitted = AnnotationBackgroundLayout.make(contentSize: content, settings: settings)
+        // 5% of the 1080 px short side is a 54 px ring before scaling.
+        let ring = fitted.imageRect.minX - fitted.cardRect.minX
+        precondition(abs(ring - 54 * fitted.contentScale) < tolerance,
+                     "Fit keeps a \(54 * fitted.contentScale) px ring, got \(ring)")
     }
 
     static func randomSettings(_ generator: inout SeededGenerator) -> AnnotationBackgroundSettings {
@@ -202,10 +262,14 @@ enum AnnotationCanvasSizeCheck {
                 precondition(abs(layout.cardRect.width - padded.width) < 1e-6 * padded.width + tolerance
                              || abs(layout.cardRect.height - padded.height) < 1e-6 * padded.height + tolerance,
                              "Fit must use the full padded width or height")
+                let ring = settings.border.pixelThickness(for: content) * layout.contentScale
+                precondition(abs(layout.imageRect.minX - layout.cardRect.minX - ring) < 1e-6 * layout.cardRect.width
+                             + tolerance, "Fit keeps the border ring")
             case .fill:
                 precondition(layout.padding == 0, "Fill ignores padding")
-                precondition(layout.cardRect.insetBy(dx: -tolerance, dy: -tolerance).contains(canvas),
-                             "Fill card \(layout.cardRect) must cover the canvas \(canvas)")
+                precondition(layout.imageRect.insetBy(dx: -tolerance, dy: -tolerance).contains(canvas),
+                             "Fill screenshot \(layout.imageRect) must cover the canvas \(canvas)")
+                precondition(layout.imageRect == layout.cardRect, "Fill draws no border ring")
             }
         }
     }
