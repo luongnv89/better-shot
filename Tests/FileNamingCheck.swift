@@ -39,6 +39,11 @@ enum FileNamingCheck {
                      "a name with nothing left falls back to the default template, got \(fallback)")
         let long = size("/tmp/" + String(repeating: "x", count: 300) + ".png")
         precondition(long.utf8.count < 255, "names stay under the file-system limit")
+        // 66 three-byte characters fit in the 200-byte stem; the 67th would not.
+        let wide = size("/tmp/" + String(repeating: "画", count: 100) + ".png")
+        precondition(wide == String(repeating: "画", count: 66) + "-2778x1284.png",
+                     "non-ASCII names are cut by bytes at a character boundary, got \(wide)")
+        precondition(size("/tmp/Café résumé.png") == "Café résumé-2778x1284.png", "accents survive")
         precondition(ScreenshotFileNaming.resizedFileName(of: URL(fileURLWithPath: "/tmp/a.png"), width: 1, height: 2,
                                                           extension: "") == "a-1x2")
     }

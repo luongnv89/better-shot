@@ -59,10 +59,10 @@ nonisolated enum BatchResizeEngine {
         sources: [URL],
         target: AnnotationCanvasSize,
         outputDirectory: URL,
-        fileManager: FileManager = .default,
         render: Render,
         progress: Progress? = nil
     ) -> Report {
+        let fileManager = FileManager.default
         let directory = outputDirectory.standardizedFileURL
         var folderError: String?
         do {

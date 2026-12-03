@@ -117,11 +117,26 @@ nonisolated enum ScreenshotFileNaming {
         extension pathExtension: String = "png",
         context: Context = Context()
     ) -> String {
-        let stem = sanitized(sourceURL.deletingPathExtension().lastPathComponent)
+        // Count bytes, not characters: the size suffix and a collision counter
+        // must still fit under the 255-byte name limit for non-ASCII names.
+        let stem = prefix(sanitized(sourceURL.deletingPathExtension().lastPathComponent), utf8Bytes: 200)
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ."))
         let base = stem.isEmpty ? sanitized(render(defaultTemplate, context: context)) : stem
         let ext = sanitized(pathExtension)
         let name = "\(base)-\(width)x\(height)"
         return ext.isEmpty ? name : "\(name).\(ext)"
+    }
+
+    /// The longest run of whole characters from the start of `text` that fits in `maxBytes` of UTF-8.
+    private static func prefix(_ text: String, utf8Bytes maxBytes: Int) -> String {
+        var result = ""
+        var byteCount = 0
+        for character in text {
+            byteCount += character.utf8.count
+            guard byteCount <= maxBytes else { break }
+            result.append(character)
+        }
+        return result
     }
 
     /// `sourceURL`'s file name carrying `pathExtension` instead of its own.
