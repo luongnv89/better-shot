@@ -331,11 +331,13 @@ window) are vector chrome around the screenshot, which keeps its native size and
 frame hugs it instead of cropping or resampling it into a fixed device shape.
 `AnnotationDeviceFrameMetrics` sizes every part as a share of one length (the screenshot's
 longer edge, capped at twice its shorter edge), never rounded, so a downscaled preview gets the
-same frame in proportion; the layout grows the card by the frame's per-edge insets on ratio and
-Fit canvases, and the exporter still snaps the screenshot to whole pixels. A frame replaces the
+same frame in proportion. The layout grows the card by the frame's per-edge insets (rounded up to
+whole pixels on ratio canvases, so the exporter can snap the screenshot to whole pixels wherever
+the card sits, edge-stuck or offset included; exact on fixed canvases). A frame replaces the
 border and the Corners radius (the frame owns the screen corners), and Fill draws no frame, as
 it draws no border. `AnnotationDeviceFrameRenderer` draws the chrome in two layers, the body
-under the screenshot and the iPhone's Dynamic Island over it (under annotations), in a
+under the screenshot and the iPhone's Dynamic Island over it (under annotations; on the left
+edge for a landscape screenshot), in a
 top-left-origin context: the exporter flips its bitmap into one and draws inside the camera
 foreground, so the chrome tilts with the card, and the live canvas runs the same routine
 through a SwiftUI `Canvas` (`AnnotationDeviceFrameViews.swift`). The card shadow is cast from

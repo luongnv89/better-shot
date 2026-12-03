@@ -37,9 +37,10 @@ extension AnnotationBackgroundRenderer {
     }
 
     /// Places the frame on the canvas. The screenshot keeps its native size
-    /// and snaps to whole pixels inside the frame's insets, so the chrome
-    /// never pushes it between pixels; a fixed canvas resamples it as placed.
-    /// The chrome follows the snapped screenshot.
+    /// and snaps to whole pixels inside the frame's insets rounded up, the
+    /// room the layout reserved, so the chrome never pushes it between
+    /// pixels; a fixed canvas resamples it as placed. The chrome follows the
+    /// snapped screenshot.
     nonisolated static func exportDeviceFrame(
         _ settings: AnnotationBackgroundSettings,
         layout: AnnotationBackgroundLayout,
@@ -50,7 +51,7 @@ extension AnnotationBackgroundRenderer {
         let scaled = metrics.scaled(by: layout.contentScale)
         var screen = layout.imageRect
         if settings.fixedCanvasSize == nil {
-            let insets = scaled.insets
+            let insets = scaled.insets.wholePixels
             func snapped(_ origin: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
                 min(max(low, origin.rounded()), max(low, high))
             }

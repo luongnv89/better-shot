@@ -51,7 +51,7 @@ nonisolated struct AnnotationBackgroundLayout {
         let alignment = settings.effectiveCanvasAlignment
         let shortestEdge = min(contentSize.width, contentSize.height)
         let borderThickness = settings.border.pixelThickness(for: contentSize)
-        let frameInsets = settings.deviceFrameMetrics(for: contentSize)?.insets
+        let frameInsets = settings.deviceFrameMetrics(for: contentSize)?.insets.wholePixels
         let cardSize = frameInsets?.frameRect(around: CGRect(origin: .zero, size: contentSize)).size ?? CGSize(
             width: contentSize.width + borderThickness * 2,
             height: contentSize.height + borderThickness * 2

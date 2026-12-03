@@ -129,7 +129,10 @@ enum DeviceFrameCheck {
         case .iPhone:
             precondition(isFinite(geometry.islandRect) && contains(screen, geometry.islandRect),
                          "\(label): the island sits on the screen")
-            precondition(abs(geometry.islandRect.midX - screen.midX) < 1e-6, "\(label): the island is centred")
+            let landscape = screen.width > screen.height
+            precondition(landscape ? abs(geometry.islandRect.midY - screen.midY) < 1e-6
+                                   : abs(geometry.islandRect.midX - screen.midX) < 1e-6,
+                         "\(label): the island is centred on the top edge, or the left edge in landscape")
         case .macBook:
             precondition(contains(frame, geometry.lidRect) && contains(frame, geometry.baseRect),
                          "\(label): lid and base inside the frame")
@@ -350,7 +353,8 @@ extension DeviceFrameCheck {
             settings.padding = CGFloat.random(in: 0...0.4, using: &generator)
             let withBackground = Bool.random(using: &generator)
             settings.style = withBackground ? .solid(.blue) : .none
-            let insets = AnnotationDeviceFrameMetrics(kind: kind, contentSize: size)!.insets
+            let exact = AnnotationDeviceFrameMetrics(kind: kind, contentSize: size)!.insets
+            let insets = exact.wholePixels
             precondition(settings.requiresCanvasLayout && settings.hasRenderableContent, "a frame needs a canvas")
 
             let layout = AnnotationBackgroundLayout.make(contentSize: size, settings: settings)
@@ -358,7 +362,8 @@ extension DeviceFrameCheck {
                          "\(kind) at \(size): the screenshot keeps its native size")
             precondition(abs(layout.cardRect.width - size.width - insets.horizontal) < 1e-9 * size.width
                          && abs(layout.cardRect.height - size.height - insets.vertical) < 1e-9 * size.height,
-                         "\(kind) at \(size): the card is the screenshot plus the frame (a frame replaces the border)")
+                         "\(kind) at \(size): the card is the screenshot plus whole-pixel room for the frame "
+                         + "(a frame replaces the border)")
             precondition(abs(layout.imageRect.minX - layout.cardRect.minX - insets.left) < 1e-9
                          && abs(layout.imageRect.minY - layout.cardRect.minY - insets.top) < 1e-9,
                          "\(kind) at \(size): the screen sits at the frame's insets")
@@ -372,7 +377,9 @@ extension DeviceFrameCheck {
                              "\(kind): a frame alone grows the canvas by exactly the chrome")
             }
 
-            checkFixedCanvas(settings, kind: kind, size: size, insets: insets, generator: &generator)
+            precondition(insets.left >= exact.left && insets.left - exact.left < 1 && insets.top >= exact.top
+                         && insets.top - exact.top < 1, "\(kind): the room is the frame rounded up to whole pixels")
+            checkFixedCanvas(settings, kind: kind, size: size, insets: exact, generator: &generator)
         }
     }
 

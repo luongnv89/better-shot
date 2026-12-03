@@ -57,6 +57,13 @@ nonisolated struct AnnotationDeviceFrameInsets: Equatable, Sendable {
         AnnotationDeviceFrameInsets(top: top * scale, left: left * scale, bottom: bottom * scale, right: right * scale)
     }
 
+    /// Each inset rounded up to whole pixels: the room a native-size canvas
+    /// leaves so the screenshot can sit on whole pixels inside the chrome.
+    var wholePixels: AnnotationDeviceFrameInsets {
+        AnnotationDeviceFrameInsets(top: top.rounded(.up), left: left.rounded(.up),
+                                    bottom: bottom.rounded(.up), right: right.rounded(.up))
+    }
+
     /// The screenshot inside a frame of `frameRect` (top-left origin). Pass
     /// the screenshot's `size` when known, so it is exact rather than derived.
     func screenRect(in frameRect: CGRect, size: CGSize? = nil) -> CGRect {
@@ -252,12 +259,19 @@ nonisolated struct AnnotationDeviceFrameGeometry {
 
     var trafficLightRadius: CGFloat { metrics.top * 0.22 }
 
-    /// The iPhone's Dynamic Island, over the top of the screen.
+    /// The iPhone's Dynamic Island over the screen: centred on the top edge,
+    /// or on the left edge when the screenshot is landscape, as a turned phone.
     var islandRect: CGRect {
-        let height = min(unit * 0.045, screenRect.height * 0.2)
-        let width = min(height * 3.4, screenRect.width * 0.5)
-        return CGRect(x: screenRect.midX - width / 2, y: screenRect.minY + min(unit * 0.014, screenRect.height * 0.05),
-                      width: width, height: height)
+        let landscape = screenRect.width > screenRect.height
+        let across = landscape ? screenRect.width : screenRect.height
+        let along = landscape ? screenRect.height : screenRect.width
+        let thickness = min(unit * 0.045, across * 0.2)
+        let length = min(thickness * 3.4, along * 0.5)
+        let inset = min(unit * 0.014, across * 0.05)
+        if landscape {
+            return CGRect(x: screenRect.minX + inset, y: screenRect.midY - length / 2, width: thickness, height: length)
+        }
+        return CGRect(x: screenRect.midX - length / 2, y: screenRect.minY + inset, width: length, height: thickness)
     }
 
     /// The MacBook camera, centered in the lid above the screen.

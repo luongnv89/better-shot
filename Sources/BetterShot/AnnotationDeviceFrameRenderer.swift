@@ -26,8 +26,9 @@ nonisolated enum AnnotationDeviceFrameRenderer {
         case (.iPhone, .back):
             drawPhoneBody(geometry, in: context)
         case (.iPhone, .front):
-            fill(CGPath(roundedRect: geometry.islandRect, cornerWidth: geometry.islandRect.height / 2,
-                        cornerHeight: geometry.islandRect.height / 2, transform: nil),
+            let island = geometry.islandRect
+            let radius = min(island.width, island.height) / 2
+            fill(CGPath(roundedRect: island, cornerWidth: radius, cornerHeight: radius, transform: nil),
                  color: Palette.black, in: context)
         case (.macBook, .back):
             drawLaptopLid(geometry, in: context)

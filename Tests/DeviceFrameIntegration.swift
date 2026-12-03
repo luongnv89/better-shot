@@ -45,6 +45,7 @@ struct DeviceFrameIntegration {
             try checkCameraCarriesTheFrame(image: image, source: source, output: output)
         }
         agreement.append(try checkEditorCanvas(directory: directory))
+        try checkWholePixelPlacement(directory: directory)
         try checkCacheAndFastPath(directory: directory)
         print("PASS device frames: screenshots stay pixel-exact inside iPhone, MacBook and Terminal chrome, "
               + "parts land on their sides, frames sit on background, padding and shadow, previews match the "
@@ -245,7 +246,7 @@ extension DeviceFrameIntegration {
     // MARK: - Previews
 
     /// The settled preview (compose at half size) and the live canvas's frame
-    /// views (SwiftUI at half size) against the export scaled to that size.
+    /// views (SwiftUI) against the export scaled to their size.
     @MainActor static func checkPreviewsMatchExport(
         _ kind: AnnotationDeviceFrame, image: CGImage, exported: Pixels
     ) throws -> String {
@@ -255,9 +256,10 @@ extension DeviceFrameIntegration {
             source: image, shapes: [], settings: settings,
             contentPixelWidth: contentSize.width / 2, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!))
 
+        // The live views at one point per export pixel, in a view as large as the
+        // export's whole-pixel bitmap, so the two compare pixel for pixel.
         let layout = AnnotationBackgroundLayout.make(contentSize: contentSize, settings: settings)
-        let display = layout.scaled(to: CGRect(origin: .zero, size: CGSize(
-            width: layout.canvasSize.width / 2, height: layout.canvasSize.height / 2)))
+        let display = layout.scaled(to: CGRect(origin: .zero, size: layout.canvasSize))
         let geometry = AnnotationScreenshotFrameGeometry.forCanvas(
             imageRect: display.imageFrame, contentSize: contentSize, cardRect: display.cardFrame,
             settings: settings, cornerMultipliers: layout.cornerRadiusMultipliers(for: settings))
@@ -278,6 +280,7 @@ extension DeviceFrameIntegration {
             AnnotationDeviceFrameChrome(geometry: frame, layer: .front)
         }
         .frame(width: display.canvasFrame.width, height: display.canvasFrame.height)
+        .frame(width: CGFloat(exported.width), height: CGFloat(exported.height), alignment: .topLeading)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 1
         guard let liveImage = renderer.cgImage else { preconditionFailure("the live frame failed to render") }
@@ -298,6 +301,61 @@ extension DeviceFrameIntegration {
             report.append(String(format: "%@ r=%.3f", name, correlation))
         }
         return "\(kind.rawValue) " + report.joined(separator: " ")
+    }
+
+    /// The screenshot lands on whole pixels wherever the card sits: with no
+    /// background or padding, stuck to a canvas edge, or pushed by the offset.
+    static func checkWholePixelPlacement(directory: URL) throws {
+        var variants: [(String, (inout AnnotationBackgroundSettings) -> Void)] = [
+            ("no background", { $0.style = .none }),
+            ("no padding", { $0.padding = 0 })
+        ]
+        for alignment in AnnotationBackgroundAlignment.allCases {
+            variants.append(("aligned \(alignment.rawValue)", { $0.alignment = alignment; $0.padding = 0.07 }))
+        }
+        for offset in [CGPoint(x: 1, y: 1), CGPoint(x: -1, y: -1), CGPoint(x: 0.37, y: -0.61)] {
+            variants.append(("offset \(offset)", { $0.imageOffset = offset; $0.padding = 0.13 }))
+        }
+        let sizes = [CGSize(width: 1440, height: 900), CGSize(width: 1920, height: 1080),
+                     CGSize(width: 1179, height: 2556), CGSize(width: 333, height: 777)]
+        for size in sizes {
+            for kind in frames {
+                for (name, change) in variants {
+                    var settings = settings(kind)
+                    change(&settings)
+                    let layout = AnnotationBackgroundLayout.make(contentSize: size, settings: settings)
+                    let canvas = CGSize(width: ceil(layout.canvasSize.width), height: ceil(layout.canvasSize.height))
+                    let geometry = AnnotationBackgroundRenderer.exportDeviceFrame(
+                        settings, layout: layout, contentSize: size, canvas: canvas)!.geometry
+                    let screen = geometry.screenRect
+                    precondition(screen.minX == screen.minX.rounded() && screen.minY == screen.minY.rounded()
+                                 && screen.size == size, "\(kind) \(size) \(name): the screenshot sits on whole pixels")
+                    let frame = geometry.frameRect
+                    precondition(frame.minX >= -1e-6 && frame.minY >= -1e-6 && frame.maxX <= canvas.width + 1e-6
+                                 && frame.maxY <= canvas.height + 1e-6, "\(kind) \(size) \(name): the whole frame fits")
+                }
+            }
+        }
+
+        // And the pixels themselves, for a frame with no background and no padding.
+        let image = makeScreenshot(CGSize(width: 361, height: 229))
+        let source = directory.appendingPathComponent("bare.png")
+        try write(image, to: source)
+        for kind in frames {
+            var bare = AnnotationBackgroundSettings()
+            bare.deviceFrame = kind
+            let exported = try export(bare, source: source, output: directory.appendingPathComponent("bare-out.png"))
+            let screen = placement(bare, image: image).screenRect
+            let original = Pixels(image)
+            let middle = CGRect(x: image.width / 4, y: image.height / 3,
+                                width: image.width / 2, height: image.height / 3)
+            for row in Int(middle.minY)..<Int(middle.maxY) {
+                for column in Int(middle.minX)..<Int(middle.maxX) {
+                    precondition(exported.rgba(Int(screen.minX) + column, Int(screen.minY) + row)
+                                 == original.rgba(column, row), "\(kind): a bare frame keeps the pixels exact")
+                }
+            }
+        }
     }
 
     /// The editor's real canvas, hosted in a window, draws the framed card the
