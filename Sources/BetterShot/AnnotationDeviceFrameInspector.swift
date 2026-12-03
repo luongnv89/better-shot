@@ -100,9 +100,17 @@ struct AnnotationDeviceFrameInspector: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                 }
+                .disabled(!settings.isEnabled)
                 .help(settings.isEnabled
                       ? "Show the canvas background inside the display, around the screenshot"
                       : "Choose a background to show it inside the display")
+
+                if !settings.isEnabled {
+                    Text("Choose a background to show it in the display.")
+                        .font(.inspectorLabel)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 InspectorSlider(
                     "Display Padding",
