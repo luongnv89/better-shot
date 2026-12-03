@@ -80,6 +80,12 @@ struct StoredBackground: Codable, Equatable {
     /// Present only when the screenshot is offset, for the same reason.
     var imageOffsetX: Double?
     var imageOffsetY: Double?
+    /// Manual shadow controls, each present only when it differs from the
+    /// style's own shadow, for the same reason.
+    var shadowBlur: Double?
+    var shadowOffsetX: Double?
+    var shadowOffsetY: Double?
+    var shadowOpacity: Double?
 
     init(_ settings: AnnotationBackgroundSettings) {
         switch settings.style {
@@ -109,6 +115,11 @@ struct StoredBackground: Codable, Equatable {
         canvasScaling = settings.fixedCanvasSize?.scaling.rawValue
         imageOffsetX = settings.imageOffset.x == 0 ? nil : Double(settings.imageOffset.x)
         imageOffsetY = settings.imageOffset.y == 0 ? nil : Double(settings.imageOffset.y)
+        let shadowAdjustments = settings.shadowAdjustments
+        shadowBlur = shadowAdjustments.blur == 1 ? nil : Double(shadowAdjustments.blur)
+        shadowOffsetX = shadowAdjustments.offsetX == 0 ? nil : Double(shadowAdjustments.offsetX)
+        shadowOffsetY = shadowAdjustments.offsetY == 0 ? nil : Double(shadowAdjustments.offsetY)
+        shadowOpacity = shadowAdjustments.opacity == 1 ? nil : Double(shadowAdjustments.opacity)
     }
 
     var settings: AnnotationBackgroundSettings {
@@ -153,7 +164,20 @@ struct StoredBackground: Codable, Equatable {
             )
         }
         output.imageOffset = CGPoint(x: Self.imageOffset(imageOffsetX), y: Self.imageOffset(imageOffsetY))
+        output.shadowAdjustments = AnnotationShadowAdjustments(
+            blur: Self.shadowAdjustment(shadowBlur, range: AnnotationShadowAdjustments.blurRange, identity: 1),
+            offsetX: Self.shadowAdjustment(shadowOffsetX, range: AnnotationShadowAdjustments.offsetRange, identity: 0),
+            offsetY: Self.shadowAdjustment(shadowOffsetY, range: AnnotationShadowAdjustments.offsetRange, identity: 0),
+            opacity: Self.shadowAdjustment(shadowOpacity, range: AnnotationShadowAdjustments.opacityRange, identity: 1)
+        )
         return output
+    }
+
+    /// A missing or unreadable adjustment leaves the style's shadow alone;
+    /// others clamp to the slider range.
+    private static func shadowAdjustment(_ value: Double?, range: ClosedRange<CGFloat>, identity: CGFloat) -> CGFloat {
+        guard let value else { return identity }
+        return AnnotationShadowAdjustments.clamp(CGFloat(value), to: range, identity: identity)
     }
 
     /// A missing or unreadable offset is no offset; others clamp to the slider range.

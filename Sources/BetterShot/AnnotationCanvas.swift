@@ -583,7 +583,7 @@ struct AnnotationCanvas: View {
                     cornerRadii: cardCornerRadii,
                     size: geometry.cardRect.size,
                     strength: castsShadow ? settings.shadow : 0,
-                    style: settings.shadowStyle
+                    style: settings.shadowStyle, adjustments: settings.shadowAdjustments
                 )
                 UnevenRoundedRectangle(cornerRadii: cardCornerRadii, style: .continuous)
                     .fill(settings.border.color.color.opacity(min(max(settings.border.opacity, 0), 1)))
@@ -595,7 +595,7 @@ struct AnnotationCanvas: View {
                 cornerRadii: imageCornerRadii,
                 size: geometry.imageRect.size,
                 strength: settings.shadow,
-                style: settings.shadowStyle
+                style: settings.shadowStyle, adjustments: settings.shadowAdjustments
             )
             .position(x: geometry.imageRect.midX, y: geometry.imageRect.midY)
         }
