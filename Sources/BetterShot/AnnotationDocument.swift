@@ -77,6 +77,9 @@ struct StoredBackground: Codable, Equatable {
     var canvasWidth: Int?
     var canvasHeight: Int?
     var canvasScaling: String?
+    /// Present only when the screenshot is offset, for the same reason.
+    var imageOffsetX: Double?
+    var imageOffsetY: Double?
 
     init(_ settings: AnnotationBackgroundSettings) {
         switch settings.style {
@@ -104,6 +107,8 @@ struct StoredBackground: Codable, Equatable {
         canvasWidth = settings.fixedCanvasSize?.width
         canvasHeight = settings.fixedCanvasSize?.height
         canvasScaling = settings.fixedCanvasSize?.scaling.rawValue
+        imageOffsetX = settings.imageOffset.x == 0 ? nil : Double(settings.imageOffset.x)
+        imageOffsetY = settings.imageOffset.y == 0 ? nil : Double(settings.imageOffset.y)
     }
 
     var settings: AnnotationBackgroundSettings {
@@ -147,7 +152,15 @@ struct StoredBackground: Codable, Equatable {
                 scaling: canvasScaling.flatMap(AnnotationCanvasScaling.init(rawValue:)) ?? .fit
             )
         }
+        output.imageOffset = CGPoint(x: Self.imageOffset(imageOffsetX), y: Self.imageOffset(imageOffsetY))
         return output
+    }
+
+    /// A missing or unreadable offset is no offset; others clamp to the slider range.
+    private static func imageOffset(_ value: Double?) -> CGFloat {
+        guard let value, value.isFinite else { return 0 }
+        let range = AnnotationBackgroundSettings.imageOffsetRange
+        return min(max(CGFloat(value), range.lowerBound), range.upperBound)
     }
 }
 

@@ -63,7 +63,9 @@ extension AnnotationBackgroundLayout {
                 factor: alignment.yFactor
             )
         )
-        let cardRect = CGRect(origin: origin, size: scaledCardSize)
+        let cardRect = CGRect(origin: offsetOrigin(origin, offset: settings.effectiveImageOffset,
+                                                   canvasSize: canvasSize, cardSize: scaledCardSize),
+                              size: scaledCardSize)
         let scaledBorder = borderThickness * scale
         return AnnotationBackgroundLayout(
             canvasSize: canvasSize,

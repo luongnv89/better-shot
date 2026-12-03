@@ -39,6 +39,17 @@ if [[ "${BETTERSHOT_CHECK_CANVAS_SIZES:-0}" == "1" ]]; then
     canvas_sizes
     exit 0
 fi
+image_offsets() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/ImageOffsetIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/ImageOffsetIntegration"
+    BETTERSHOT_TESTING=1 "$out/ImageOffsetIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_IMAGE_OFFSET:-0}" == "1" ]]; then
+    image_offsets
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -59,3 +70,4 @@ swiftc -parse-as-library -module-name ExportIntegration -module-cache-path .buil
 # The snapshots instantiate sharing UI; do not read the real R2 Keychain from this test binary.
 BETTERSHOT_TESTING=1 "$out/$program"
 canvas_sizes
+image_offsets

@@ -45,6 +45,11 @@ struct AnnotationEditorInspector: View {
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var expandedAdvancedSections: Set<AnnotationInspectorAdvancedSection> = AnnotationInspectorSectionState.loadExpandedSections()
 
+    /// Background edits go through the model so an offset change is an undo step.
+    private var backgroundSettings: Binding<AnnotationBackgroundSettings> {
+        Binding(get: { model.backgroundSettings }, set: { model.updateBackgroundSettings($0) })
+    }
+
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
@@ -60,15 +65,18 @@ struct AnnotationEditorInspector: View {
                         }
                     }
                 ) {
-                    AnnotationBackgroundInspector(
-                        settings: Binding(
-                            get: { model.backgroundSettings },
-                            set: { model.backgroundSettings = $0 }
-                        ),
-                        wallpaperStore: wallpaperStore,
-                        onEditorAction: onEditorAction,
-                        onPickWallpaper: onPickWallpaper
-                    )
+                    VStack(alignment: .leading, spacing: 16) {
+                        AnnotationBackgroundInspector(
+                            settings: backgroundSettings,
+                            wallpaperStore: wallpaperStore,
+                            onEditorAction: onEditorAction,
+                            onPickWallpaper: onPickWallpaper
+                        )
+
+                        AnnotationImageOffsetControls(settings: backgroundSettings) { isEditing in
+                            model.setImageOffsetEditing(isEditing)
+                        }
+                    }
                 }
 
                 InspectorDisclosureSection(

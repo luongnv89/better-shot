@@ -86,15 +86,16 @@ final class AnnotationEditorModel {
 
     /// A full snapshot of the editor's image state, captured before a crop, rotation, or flip so
     /// the operation can be undone/redone.
-    private struct ImageSnapshot {
+    struct ImageSnapshot {
         var baseImageURL: URL?
         var imageSize: CGSize
         var history: AnnoEditor.HistorySnapshot
         var imageRevision: UUID
     }
 
-    private var imageUndoStack: [ImageSnapshot] = []
-    private var imageRedoStack: [ImageSnapshot] = []
+    var imageUndoStack: [ImageSnapshot] = []
+    var imageRedoStack: [ImageSnapshot] = []
+    var editHistory = AnnotationEditorHistory()
     private var ownedImageURLs: Set<URL> = []
 
     /// Smallest crop dimension, in normalized units, derived from a pixel floor.
@@ -104,7 +105,7 @@ final class AnnotationEditorModel {
     private let previewImageMaxPixelSize: CGFloat = 2880
 
     init() {
-        engine.onNewEdit = { [weak self] in self?.imageRedoStack.removeAll() }
+        engine.onNewEdit = { [weak self] in self?.recordShapeStep() }
         engine.onChange = { [weak self] in
             self?.revision &+= 1
         }
@@ -201,8 +202,7 @@ final class AnnotationEditorModel {
         isCropping = false
         cropRect = CGRect(x: 0, y: 0, width: 1, height: 1)
         cropAspect = .freeform
-        imageUndoStack = []
-        imageRedoStack = []
+        resetEditHistory()
         RedactionImageProcessor.removeAllCachedPreviewImages()
         errorMessage = nil
         smartRedactionMessage = nil
@@ -415,29 +415,29 @@ final class AnnotationEditorModel {
     }
 
     var canUndo: Bool {
-        !isCropping && (engine.canUndo || !imageUndoStack.isEmpty)
+        !isCropping && editHistory.canUndo
     }
 
     var canRedo: Bool {
-        !isCropping && (engine.canRedo || !imageRedoStack.isEmpty)
+        !isCropping && editHistory.canRedo
     }
 
     func undo() {
         guard !isCropping else { return }
-        if engine.canUndo {
-            engine.undo()
-            return
+        while let step = editHistory.popUndo() {
+            if revert(step) {
+                return
+            }
         }
-        undoImageChange()
     }
 
     func redo() {
         guard !isCropping else { return }
-        if engine.canRedo {
-            engine.redo()
-            return
+        while let step = editHistory.popRedo() {
+            if reapply(step) {
+                return
+            }
         }
-        redoImageChange()
     }
 
     // MARK: - Smart redaction
@@ -600,7 +600,7 @@ extension AnnotationEditorModel {
         engine.viewport = AnnoViewport(imageFrame: engine.viewport.imageFrame, imageSize: imageSize)
         engine.replaceDocument(shapes: shapes, bindings: engine.document.bindings)
         imageUndoStack.append(undo)
-        imageRedoStack.removeAll()
+        recordImageStep()
         RedactionImageProcessor.removeAllCachedPreviewImages()
         resetZoom()
         errorMessage = nil
@@ -756,7 +756,7 @@ extension AnnotationEditorModel {
         }
     }
 
-    private func undoImageChange() {
+    func undoImageChange() {
         guard let previous = imageUndoStack.last else { return }
         guard let current = currentImageSnapshot() else {
             errorMessage = "Unable to preserve the image for redo. Try again."
@@ -767,7 +767,7 @@ extension AnnotationEditorModel {
         restore(previous)
     }
 
-    private func redoImageChange() {
+    func redoImageChange() {
         guard let next = imageRedoStack.last else { return }
         guard let current = currentImageSnapshot() else {
             errorMessage = "Unable to preserve the image for undo. Try again."

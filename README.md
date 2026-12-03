@@ -50,7 +50,8 @@ subtitles and teleprompter speech tracking need macOS 26.
 - **Image editor:** arrows, shapes, text, numbered markers, highlights, blur, and pixelate.
   Crop, rotate, flip, and frame captures with backgrounds, padding, corners, and shadow.
   Size the canvas by aspect ratio, a macOS or iPhone App Store size, or an exact custom size,
-  and fit or fill the screenshot inside it.
+  and fit or fill the screenshot inside it. Place it with the 9-point alignment grid, then
+  nudge it anywhere on the canvas with Offset X and Offset Y.
 - **Recording:** a display, window, or area, with system audio, microphone, camera, and a teleprompter.
 - **Video editor:** cuts, speed, zooms, captions, masks, camera layouts, cursor styles, and 3D shots.
   Export MP4 or MOV at 30 or 60 fps.

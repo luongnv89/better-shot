@@ -55,8 +55,8 @@ struct AnnotationCanvas: View {
             let allowedBounds = model.annotationBounds(for: imageFrame, boundaryFrame: boundaryFrame)
             let screenshotGeometry = AnnotationScreenshotFrameGeometry(
                 imageRect: imageFrame,
-                cardRect: displayLayout.cardFrame,
-                settings: model.backgroundSettings
+                cardRect: displayLayout.cardFrame, settings: model.backgroundSettings,
+                cornerMultipliers: backgroundLayout.cornerRadiusMultipliers(for: model.backgroundSettings)
             )
             let clipCorners = swiftUICornerRadii(screenshotGeometry.imageCornerRadii)
             let effectiveCamera = model.isCropping || model.editingTextID != nil

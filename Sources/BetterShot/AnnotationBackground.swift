@@ -19,6 +19,7 @@ struct AnnotationBackgroundSettings: Equatable {
     var aspectRatio: AnnotationBackgroundAspectRatio = .auto
     var fixedCanvasSize: AnnotationCanvasSize?
     var alignment: AnnotationBackgroundAlignment = .center
+    var imageOffset = CGPoint.zero
     var customWallpaper: AnnotationCustomWallpaper?
     var camera = AnnotationCameraSettings()
     var progressiveBlur = AnnotationProgressiveBlurSettings()
@@ -28,9 +29,8 @@ struct AnnotationBackgroundSettings: Equatable {
         style != .none
     }
 
-    /// Camera transforms and scene blur need a stage even without an explicit
-    /// background so their pixels have transparent breathing room instead of
-    /// being cropped to the original screenshot bounds.
+    /// Camera transforms and scene blur need a stage even without an explicit background so their
+    /// pixels have transparent breathing room instead of being cropped to the original screenshot bounds.
     var usesCanvasLayout: Bool {
         isEnabled || fixedCanvasSize != nil
             || camera.hasEffect
