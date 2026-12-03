@@ -288,9 +288,9 @@ canvas the offset pans which part of the screenshot shows. It is
 gated like alignment (`effectiveImageOffset` is zero under camera effects or without a
 canvas), and a corner the alignment squares stays square only while the card still touches
 that edge. `StoredBackground` keeps it in the optional `imageOffsetX`/`imageOffsetY` fields,
-omitted at zero, so a preset carries its offset like its alignment. Offset edits are the
-image editor's only undoable background setting: `AnnotationEditorHistory` journals shape,
-image, and offset steps so undo walks them in order, and a slider drag is one step.
+omitted at zero, so a preset carries its offset like its alignment. Offset and noise edits are
+the image editor's only undoable background settings: `AnnotationEditorHistory` journals
+shape, image, offset, and noise steps so undo walks them in order, and a slider drag is one step.
 [ImageOffsetCheck.swift](Tests/ImageOffsetCheck.swift) compares zero-offset layouts with
 the alignment-only layout, and [ImageOffsetIntegration.swift](Tests/ImageOffsetIntegration.swift)
 checks exported placement, previews, the sidecar, and undo order.
@@ -306,10 +306,25 @@ identity values (100%, 0%, 0%, 100%) return the style's shadow unchanged, and
 `StoredBackground` keeps them in the optional `shadowBlur`, `shadowOffsetX`,
 `shadowOffsetY`, and `shadowOpacity` fields, omitted at identity, so older documents,
 presets, and their export cache keys are unchanged; stored values clamp to the slider ranges.
-Like the other background settings except the image offset, they are not undo steps.
+Like the other background settings except the image offset and noise, they are not undo steps.
 [ShadowControlsCheck.swift](Tests/ShadowControlsCheck.swift) compares identity layers with
 the earlier formula, and [ShadowIntegration.swift](Tests/ShadowIntegration.swift) checks
 shadow pixels in exports and both previews, and the sidecar keys.
+
+Background noise (`AnnotationBackgroundSettings.noise`, 0–100%) is film grain over the fill,
+drawn only when a background style is set and never over the screenshot. `AnnotationBackgroundNoise`
+builds one grain tile per canvas proportion: square cells, 720 across the canvas's shorter edge
+(the long edge capped at 4096 cells), each a uniform value from a hash of its column and row, so
+the grain is deterministic and does not drift between renders. The exporter and the settled scene
+preview draw it through `AnnotationBackgroundRenderer.drawFill`, and the live canvas stretches
+the same tile over `AnnotationBackgroundStageFill`, so all three show the same grain at their own
+scale; the amount is the tile's opacity, and 0 draws nothing. `StoredBackground` keeps it in the
+optional `noise` field, omitted at zero, so older documents, presets, and their export cache keys
+are unchanged; stored values clamp to 0–1. Noise edits are undo steps journaled with the image
+offset, one per slider drag. [BackgroundNoiseCheck.swift](Tests/BackgroundNoiseCheck.swift) checks
+the grid, cell statistics, the tile, and history order, and
+[BackgroundNoiseIntegration.swift](Tests/BackgroundNoiseIntegration.swift) compares export,
+settled-preview, and live-canvas grain, the sidecar, and undo.
 
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
@@ -486,6 +501,7 @@ with `make test` when production code changes.
 | Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
 | Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
 | Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
+| Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |

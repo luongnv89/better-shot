@@ -86,6 +86,8 @@ struct StoredBackground: Codable, Equatable {
     var shadowOffsetX: Double?
     var shadowOffsetY: Double?
     var shadowOpacity: Double?
+    /// Background grain, present only when it is on, for the same reason.
+    var noise: Double?
 
     init(_ settings: AnnotationBackgroundSettings) {
         switch settings.style {
@@ -120,6 +122,7 @@ struct StoredBackground: Codable, Equatable {
         shadowOffsetX = shadowAdjustments.offsetX == 0 ? nil : Double(shadowAdjustments.offsetX)
         shadowOffsetY = shadowAdjustments.offsetY == 0 ? nil : Double(shadowAdjustments.offsetY)
         shadowOpacity = shadowAdjustments.opacity == 1 ? nil : Double(shadowAdjustments.opacity)
+        noise = settings.noise == 0 ? nil : Double(settings.noise)
     }
 
     var settings: AnnotationBackgroundSettings {
@@ -170,7 +173,15 @@ struct StoredBackground: Codable, Equatable {
             offsetY: Self.shadowAdjustment(shadowOffsetY, range: AnnotationShadowAdjustments.offsetRange, identity: 0),
             opacity: Self.shadowAdjustment(shadowOpacity, range: AnnotationShadowAdjustments.opacityRange, identity: 1)
         )
+        output.noise = Self.noise(noise)
         return output
+    }
+
+    /// A missing or unreadable amount is no grain; others clamp to the slider range.
+    private static func noise(_ value: Double?) -> CGFloat {
+        guard let value, value.isFinite else { return 0 }
+        let range = AnnotationBackgroundSettings.noiseRange
+        return min(max(CGFloat(value), range.lowerBound), range.upperBound)
     }
 
     /// A missing or unreadable adjustment leaves the style's shadow alone;

@@ -9,8 +9,22 @@ import SwiftUI
 
 struct AnnotationBackgroundStageFill: View {
     let style: AnnotationBackgroundStyle
+    /// Grain over the fill, sized from this view's frame (the canvas). The
+    /// inspector's swatches leave it off.
+    var noise: CGFloat = 0
 
     var body: some View {
+        fill.overlay {
+            if AnnotationBackgroundNoise.isVisible(noise) {
+                GeometryReader { proxy in
+                    AnnotationBackgroundNoiseOverlay(amount: noise, canvasSize: proxy.size)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var fill: some View {
         switch style {
         case .none:
             Color.clear

@@ -6,7 +6,7 @@
 import CoreGraphics
 
 /// Undo and redo walk one ordered journal (`AnnotationEditorHistory`) across
-/// the shape engine's stack, the image snapshots, and image offset steps, so
+/// the shape engine's stack, the image snapshots, and background value steps, so
 /// every kind of edit reverts in the order the user made it.
 extension AnnotationEditorModel {
     /// Called by the engine before every shape edit.
@@ -47,6 +47,10 @@ extension AnnotationEditorModel {
             editHistory.pushRedo(.imageOffset(backgroundSettings.imageOffset))
             backgroundSettings.imageOffset = offset
             return true
+        case .backgroundNoise(let noise):
+            editHistory.pushRedo(.backgroundNoise(backgroundSettings.noise))
+            backgroundSettings.noise = noise
+            return true
         }
         editHistory.pushRedo(step)
         return true
@@ -70,19 +74,35 @@ extension AnnotationEditorModel {
             editHistory.pushUndo(.imageOffset(backgroundSettings.imageOffset))
             backgroundSettings.imageOffset = offset
             return true
+        case .backgroundNoise(let noise):
+            editHistory.pushUndo(.backgroundNoise(backgroundSettings.noise))
+            backgroundSettings.noise = noise
+            return true
         }
         editHistory.pushUndo(step)
         return true
     }
 
-    // MARK: - Image offset
+    // MARK: - Image offset and noise
 
-    /// The background inspector's edits. A changed image offset becomes an undo
-    /// step; the other background settings are not undoable yet.
+    /// The background inspector's edits. A changed image offset or noise amount
+    /// becomes an undo step; the other background settings are not undoable yet.
     func updateBackgroundSettings(_ settings: AnnotationBackgroundSettings) {
-        let previousOffset = backgroundSettings.imageOffset
+        let previous = backgroundSettings
         backgroundSettings = settings
-        if editHistory.offsetChanged(from: previousOffset, to: settings.imageOffset) {
+        let offsetStep = editHistory.offsetChanged(from: previous.imageOffset, to: settings.imageOffset)
+        let noiseStep = editHistory.valueChanged(from: .backgroundNoise(previous.noise),
+                                                 to: .backgroundNoise(settings.noise))
+        if offsetStep || noiseStep {
+            imageRedoStack.removeAll()
+        }
+    }
+
+    /// Brackets a Noise slider drag so the whole drag undoes in one step.
+    func setBackgroundNoiseEditing(_ isEditing: Bool) {
+        if isEditing {
+            editHistory.beginDrag(from: .backgroundNoise(backgroundSettings.noise))
+        } else if editHistory.endDrag(at: .backgroundNoise(backgroundSettings.noise)) {
             imageRedoStack.removeAll()
         }
     }
