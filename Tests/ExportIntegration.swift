@@ -1246,7 +1246,7 @@ private func checkScreenshotCopyAndSave(source: URL, directory: URL) async throw
         let privateCapture = try await capture()
         let panel = NSApp.windows.first { $0.identifier?.rawValue == "BetterShot.CaptureOverlay" && $0.isVisible }!
         panel.setFrameOrigin(overlayOriginAwayFromPointer(for: panel))
-        try await Task.sleep(for: .milliseconds(250))
+        _ = try await waitForHideAfter(privateCapture, expectDismissal: !keep)
         precondition(PreviewOverlay.shared.items.contains(privateCapture) == keep,
                      "Only staged captures with Keep enabled bypass Hide After")
         precondition(FileManager.default.fileExists(atPath: privateCapture.path))
@@ -1262,8 +1262,8 @@ private func checkScreenshotCopyAndSave(source: URL, directory: URL) async throw
         // Keep the native panel visible, with the live pointer outside it.
         let panel = NSApp.windows.first { $0.identifier?.rawValue == "BetterShot.CaptureOverlay" && $0.isVisible }!
         panel.setFrameOrigin(overlayOriginAwayFromPointer(for: panel))
-        try await Task.sleep(for: .milliseconds(250))
-        precondition(!PreviewOverlay.shared.items.contains(automaticallySaved),
+        let followedHideAfter = try await waitForHideAfter(automaticallySaved)
+        precondition(followedHideAfter,
                      "Saved previews must follow Hide After even when Keep is enabled")
         precondition(FileManager.default.fileExists(atPath: automaticallySaved.path),
                      "Dismissing an automatically saved preview must keep the exported file")
