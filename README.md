@@ -49,6 +49,7 @@ subtitles and teleprompter speech tracking need macOS 26.
 - **Screenshots:** region, window, fullscreen, and scrolling capture, plus OCR and a color picker.
 - **Image editor:** arrows, shapes, text, numbered markers, highlights, blur, and pixelate.
   Crop, rotate, flip, and frame captures with backgrounds, padding, corners, and shadow.
+  Pick a Soft, Long, Glow, or Crisp shadow, then fine-tune its blur, X and Y offset, and opacity.
   Size the canvas by aspect ratio, a macOS or iPhone App Store size, or an exact custom size,
   and fit or fill the screenshot inside it. Place it with the 9-point alignment grid, then
   nudge it anywhere on the canvas with Offset X and Offset Y.
