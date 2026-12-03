@@ -17,8 +17,6 @@ struct AnnotationBackgroundSettings: Equatable {
     var shadowStyle: AnnotationShadowStyle = .soft
     var border = AnnotationScreenshotBorderSettings()
     var aspectRatio: AnnotationBackgroundAspectRatio = .auto
-    /// An exact output size. When set it replaces `aspectRatio`; nil keeps
-    /// the ratio canvas that grows around the native-size screenshot.
     var fixedCanvasSize: AnnotationCanvasSize?
     var alignment: AnnotationBackgroundAlignment = .center
     var customWallpaper: AnnotationCustomWallpaper?
@@ -34,8 +32,7 @@ struct AnnotationBackgroundSettings: Equatable {
     /// background so their pixels have transparent breathing room instead of
     /// being cropped to the original screenshot bounds.
     var usesCanvasLayout: Bool {
-        isEnabled
-            || fixedCanvasSize != nil
+        isEnabled || fixedCanvasSize != nil
             || camera.hasEffect
             || (progressiveBlur.isActive && progressiveBlur.edgeMode == .bleed)
     }
@@ -53,8 +50,7 @@ struct AnnotationBackgroundSettings: Equatable {
     }
 
     var hasRenderableContent: Bool {
-        isEnabled
-            || fixedCanvasSize != nil
+        isEnabled || fixedCanvasSize != nil
             || camera.hasEffect
             || progressiveBlur.isActive
             || border.isVisible
@@ -566,7 +562,6 @@ extension BeautifierConfig {
         return settings
     }
 }
-
 
 extension AnnotationBackgroundStyle {
     var captureBackgroundStyle: BackgroundStyle {

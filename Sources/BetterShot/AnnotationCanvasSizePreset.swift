@@ -102,7 +102,9 @@ nonisolated enum AnnotationCanvasScaling: String, CaseIterable, Identifiable, Se
     }
 }
 
-/// An exact output size in pixels. Every initializer clamps each side to
+/// An exact output size in pixels. Set on `AnnotationBackgroundSettings`, it
+/// replaces the aspect ratio; nil keeps the ratio canvas that grows around the
+/// native-size screenshot. Every initializer clamps each side to
 /// `pixelRange`, so decoded, typed, and preset sizes share one bound.
 nonisolated struct AnnotationCanvasSize: Equatable, Hashable, Sendable {
     static let pixelRange = 1...8192

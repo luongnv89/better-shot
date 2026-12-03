@@ -146,6 +146,7 @@
 		A0759E7132525600C7280AB9 /* Arrowheads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC77E432857F5D8BC3C0500 /* Arrowheads.swift */; };
 		A1FDFC11723C5C363190B2D1 /* AnnotationMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B9AD5D36F1252CDF86D6D06 /* AnnotationMetrics.swift */; };
 		A4257639A3A503D1E17454A6 /* TeleprompterComposerPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97939ED1B8AE58C014C685E7 /* TeleprompterComposerPresenter.swift */; };
+		A44824D26A99F676B91B6FF0 /* AnnotationBackgroundLayout+FixedSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF5ABDA478918288E8E161FD /* AnnotationBackgroundLayout+FixedSize.swift */; };
 		A548A41489DDA1DF28A3C44A /* PreviewOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1AF97C84324A8DA1B6948D /* PreviewOverlay.swift */; };
 		A6D62B552A8AE5AD951AB3EC /* CountdownOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB9ADF51148B7B593827415 /* CountdownOverlay.swift */; };
 		A8E015BDF93AD431A0B513D5 /* OnboardingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F486BA8CF557A0B458CBE106 /* OnboardingWindowController.swift */; };
@@ -391,6 +392,7 @@
 		ADD96168EC491E4A46366640 /* ColorGrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorGrade.swift; sourceTree = "<group>"; };
 		AE1AF97C84324A8DA1B6948D /* PreviewOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewOverlay.swift; sourceTree = "<group>"; };
 		AE87F338892DCBFEA8FD7BDA /* MenuBarContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContentView.swift; sourceTree = "<group>"; };
+		AF5ABDA478918288E8E161FD /* AnnotationBackgroundLayout+FixedSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnnotationBackgroundLayout+FixedSize.swift"; sourceTree = "<group>"; };
 		B2F04630C0BC05429FF7BF67 /* AnnotationImageTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationImageTransform.swift; sourceTree = "<group>"; };
 		B350EE68E3E974004660FC0A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B3B649BF5B80698892056F6D /* StraightArrow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StraightArrow.swift; sourceTree = "<group>"; };
@@ -581,6 +583,7 @@
 				FE35FD31C764306466AF2955 /* AnnotationBackground.swift */,
 				061AE6D677E2E3AB437A6738 /* AnnotationBackgroundInspector.swift */,
 				FA193D0606AD96AC7616D674 /* AnnotationBackgroundLayout.swift */,
+				AF5ABDA478918288E8E161FD /* AnnotationBackgroundLayout+FixedSize.swift */,
 				751FDBAB1B6B4ABB24713FA4 /* AnnotationBackgroundPresetBar.swift */,
 				E81D23160CE9233D7BFCA30F /* AnnotationBackgroundPresetStore.swift */,
 				FBB04739A2E2BF3D541F2161 /* AnnotationBackgroundPreviewViews.swift */,
@@ -898,6 +901,7 @@
 				DE7DD919B4B11F0837F2E146 /* AnnoTextEditorOverlay.swift in Sources */,
 				E129F8B6CE468246CA52897C /* AnnotationBackground.swift in Sources */,
 				CFE6DCC81F16975D9C5571D1 /* AnnotationBackgroundInspector.swift in Sources */,
+				A44824D26A99F676B91B6FF0 /* AnnotationBackgroundLayout+FixedSize.swift in Sources */,
 				1E0F95693AA2459C49581D13 /* AnnotationBackgroundLayout.swift in Sources */,
 				8939FAA9B01BDCCFC1C9277E /* AnnotationBackgroundPresetBar.swift in Sources */,
 				134BC2C6860AE6456B883D4A /* AnnotationBackgroundPresetStore.swift in Sources */,
