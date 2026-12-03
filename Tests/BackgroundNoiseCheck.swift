@@ -223,9 +223,13 @@ enum BackgroundNoiseCheck {
 
     static func luma(_ image: CGImage) -> [Double] {
         let bytes = rgba(image)
-        return (0..<(image.width * image.height)).map { index in
-            (0.2126 * Double(bytes[index * 4]) + 0.7152 * Double(bytes[index * 4 + 1])
-             + 0.0722 * Double(bytes[index * 4 + 2])) / 255
+        return (0..<(image.width * image.height)).map { (index: Int) -> Double in
+            let base: Int = index * 4
+            let red: Double = Double(bytes[base])
+            let green: Double = Double(bytes[base + 1])
+            let blue: Double = Double(bytes[base + 2])
+            let weighted: Double = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+            return weighted / 255.0
         }
     }
 

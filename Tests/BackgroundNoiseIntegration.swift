@@ -130,8 +130,9 @@ struct BackgroundNoiseIntegration {
             let previewSamples = preview.samples(outside: card, margin: 2)
             let exportSamples = reference.samples(outside: card, margin: 2)
             let correlation = self.correlation(previewSamples, exportSamples)
-            let difference = zip(previewSamples, exportSamples).map { abs($0 - $1) }.reduce(0, +)
-                / Double(previewSamples.count)
+            let absoluteDifferences: [Double] = zip(previewSamples, exportSamples).map { abs($0 - $1) }
+            let totalDifference: Double = absoluteDifferences.reduce(0, +)
+            let difference: Double = totalDifference / Double(previewSamples.count)
             let ratio = standardDeviation(previewSamples) / standardDeviation(exportSamples)
             precondition(correlation > 0.8 && difference < 0.03 && ratio > 0.75 && ratio < 1.33,
                          "\(name) preview grain must match the export: correlation \(correlation), "
@@ -309,10 +310,13 @@ extension BackgroundNoiseIntegration {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
-            luma = (0..<(width * height)).map { index in
-                let offset = index * 4
-                return (0.2126 * Double(bytes[offset]) + 0.7152 * Double(bytes[offset + 1])
-                        + 0.0722 * Double(bytes[offset + 2])) / 255
+            luma = (0..<(width * height)).map { (index: Int) -> Double in
+                let offset: Int = index * 4
+                let red: Double = Double(bytes[offset])
+                let green: Double = Double(bytes[offset + 1])
+                let blue: Double = Double(bytes[offset + 2])
+                let weighted: Double = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+                return weighted / 255.0
             }
         }
 
