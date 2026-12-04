@@ -64,6 +64,9 @@ subtitles and teleprompter speech tracking need macOS 26.
   Export MP4 or MOV at 30 or 60 fps.
 - **Sharing:** copy, save, pin, or drag from the floating preview, browse everything in the
   Media Gallery, and share links through your own Cloudflare R2 bucket.
+- **Batch resize:** resize many images at once to a macOS or iPhone App Store size or a custom
+  size, on a color or gradient background, as PNG copies in a folder you choose. Compare each
+  original with its resized preview, step through them in a slideshow, and retry any that fail.
 
 Original captures and source recordings are never modified.
 

@@ -28,12 +28,15 @@ extension BatchResizeEngine {
 
     /// Resizes every source to `target` as lossless PNGs on `background`.
     /// `background`'s own canvas size is replaced by `target`. Call it off
-    /// the main thread; it renders one image at a time.
+    /// the main thread; it renders one image at a time. `isCancelled` is read
+    /// before each image; once it returns true, the image being rendered
+    /// finishes and every later one fails with `cancelledMessage`.
     nonisolated static func run(
         sources: [URL],
         target: AnnotationCanvasSize,
         background: AnnotationBackgroundSettings,
         outputDirectory: URL,
+        isCancelled: @Sendable () -> Bool = { false },
         progress: Progress? = nil
     ) -> Report {
         var settings = background
@@ -43,6 +46,7 @@ extension BatchResizeEngine {
             target: target,
             outputDirectory: outputDirectory,
             render: { source, destination in
+                if isCancelled() { throw Cancelled() }
                 try AnnotationRenderer.render(
                     sourceURL: source,
                     shapes: [],

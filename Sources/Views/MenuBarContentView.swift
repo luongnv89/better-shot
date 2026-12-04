@@ -160,6 +160,12 @@ struct MenuBarContentView: View {
                 dismissPopover()
                 DispatchQueue.main.async { MediaGalleryWindowController.shared.open(on: screen) }
             }
+
+            TrayFullWidthButton(title: "Batch Resize", icon: "photo.stack") {
+                let screen = originScreen
+                dismissPopover()
+                DispatchQueue.main.async { BatchResizeWindowController.shared.open(on: screen) }
+            }
         }
     }
 

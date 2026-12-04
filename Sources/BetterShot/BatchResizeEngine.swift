@@ -44,6 +44,15 @@ nonisolated enum BatchResizeEngine {
         var failures: [ItemResult] { results.filter { $0.failureMessage != nil } }
     }
 
+    /// What a cancelled image reports, so the window can tell Cancel apart
+    /// from a real failure.
+    static let cancelledMessage = "Cancelled"
+
+    /// Thrown by a render closure to skip an image after the user cancels.
+    struct Cancelled: LocalizedError, Sendable {
+        var errorDescription: String? { BatchResizeEngine.cancelledMessage }
+    }
+
     /// Writes `source` resized into `destination`. It must never write to
     /// `source`; the engine never passes a source as the destination.
     typealias Render = (_ source: URL, _ destination: URL) throws -> Void

@@ -292,6 +292,27 @@ covers names, collisions, and failures with a stand-in renderer, and
 [BatchResizeIntegration.swift](Tests/BatchResizeIntegration.swift) checks the
 production pixels.
 
+The Batch Resize window (`BatchResizeWindowController`, opened from Batch Resize in the
+menu bar; `open(sources:on:)` adds images, and while a batch runs they wait in the store's
+`queued` list for the next draft; added after a batch finishes, they start a new draft of
+their own) keeps one `BatchResizeStore` for the app session, so a
+finished batch is still shown when the window reopens. The store holds a `BatchSession`:
+`editing(BatchDraft)`, `running(BatchRun)`, or `finished(BatchOutcome)`, each with only
+its own actions; Retry takes `BatchRetryItem`s, which only a finished batch makes, for its
+failed and cancelled images, so a written copy is never rendered twice. Previews
+(`BatchResizePreviewRenderer`) decode like the export, ignoring EXIF orientation, and
+compose the same settings on a canvas scaled to fit 640 pixels. They are display-only:
+Start always renders the original files. The engine runs off the main thread. Cancel, and
+closing the window, set a lock-protected flag that the `isCancelled` closure of
+`BatchResizeEngine.run(sources:target:background:outputDirectory:isCancelled:progress:)`
+reads before each image, so the image in progress finishes and the rest fail with
+`BatchResizeEngine.cancelledMessage`, which the window shows as Cancelled; any other
+failure stays a failure. Size, background, and folder are not saved: the folder starts at
+the screenshot folder and choosing another never changes that setting.
+[BatchResizeSessionCheck.swift](Tests/BatchResizeSessionCheck.swift) covers the phases, and
+[BatchResizeWindowIntegration.swift](Tests/BatchResizeWindowIntegration.swift) drives the
+store and the production engine.
+
 The image offset (`AnnotationBackgroundSettings.imageOffset`) moves the card after
 alignment places it, inside the same layout. On each axis -1 reaches the left or top canvas
 edge, +1 the right or bottom edge, 0 keeps the aligned position, and values between move in
@@ -622,6 +643,7 @@ with `make test` when production code changes.
 | Screenshot Copy/Save and private storage | `BETTERSHOT_CHECK_SCREENSHOT_SAVING=1 bash Tests/run-exports.sh` |
 | Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
 | Batch resize to App Store and custom sizes on a chosen background, per-image failures, output names, and untouched sources | `BETTERSHOT_CHECK_BATCH_RESIZE=1 bash Tests/run-exports.sh` |
+| The Batch Resize window: adding and removing images, previews against the export, progress and per-image results, Retry, Cancel and closing during a run, queued images, and the unchanged screenshot folder (also writes window snapshots to `.build/batch-window-snapshots`) | `BETTERSHOT_CHECK_BATCH_WINDOW=1 bash Tests/run-exports.sh` |
 | Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
 | Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
 | Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |

@@ -105,6 +105,17 @@ if [[ "${BETTERSHOT_CHECK_BATCH_RESIZE:-0}" == "1" ]]; then
     batch_resize
     exit 0
 fi
+batch_window() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/BatchResizeWindowIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/BatchResizeWindowIntegration"
+    BETTERSHOT_TESTING=1 "$out/BatchResizeWindowIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_BATCH_WINDOW:-0}" == "1" ]]; then
+    batch_window
+    exit 0
+fi
 image_comparison() {
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/ImageComparisonIntegration.swift \
@@ -142,4 +153,5 @@ background_noise
 device_frames
 device_frame_picker
 batch_resize
+batch_window
 image_comparison
