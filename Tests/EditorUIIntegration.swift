@@ -1789,15 +1789,15 @@ private func checkPreviewOverlay(imageURL: URL) async throws {
                  "Cancelled preparation must never enter the R2 uploader")
 
     AppPreferences.overlayDismissDelay = 0.15
-    overlay.show(url: imageURL)
-    let livePanel = NSApp.windows.first { $0.identifier?.rawValue == "BetterShot.CaptureOverlay" && $0.isVisible }! as! NSPanel
+    let livePanel = try await holdPreviewUnderLivePointer(
+        imageURL,
+        attempts: 5,
+        for: .milliseconds(350) // Longer than the 0.15 s delay plus two 100 ms dismissal ticks.
+    )
     precondition(livePanel.becomesKeyOnlyIfNeeded, "Presenting a preview must not pull focus into it")
-    for _ in 0..<35 {
-        let mouse = NSEvent.mouseLocation
-        livePanel.setFrameOrigin(NSPoint(x: mouse.x - livePanel.frame.width / 2, y: mouse.y - livePanel.frame.height / 2))
-        try await Task.sleep(for: .milliseconds(10))
-    }
-    precondition(overlay.items.contains(imageURL), "Live pointer over the panel pauses dismissal")
+    precondition(!livePanel.isKeyWindow, "The hover pause must come from the pointer, not keyboard focus")
+    precondition(overlay.items.contains(imageURL),
+                 "Live pointer over the panel pauses dismissal")
     let activationPolicy = NSApp.activationPolicy()
     defer { NSApp.setActivationPolicy(activationPolicy) }
     NSApp.setActivationPolicy(.regular)
