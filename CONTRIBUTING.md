@@ -628,7 +628,8 @@ sleeping console session stalls AppKit transitions and AVFoundation encoding.
 `Tests/run-exports.sh` fails at once if the session is locked, holds a
 `caffeinate` display assertion while it runs, prints each program's `TIME`,
 and kills any check program that runs longer than `BETTERSHOT_CHECK_TIMEOUT`
-seconds (default 600; `ExportIntegration`, the slowest, takes about 80), saving a stack sample to `.build/check-hangs` and
+seconds (default 600;
+`ExportIntegration`, the slowest, takes about 80), saving a stack sample to `.build/check-hangs` and
 failing with the session's lock state. Raise the limit on a slow machine. Inside
 `ExportIntegration`, generating the source movie fails with the same lock state
 when `AVAssetWriter` stops making progress.

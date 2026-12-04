@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$(mktemp -d)"
-program="ExportIntegration-$"
+program="ExportIntegration-$$"
 check_pid=""
 trap '[[ -z "$check_pid" ]] || kill -9 "$check_pid" >/dev/null 2>&1 || true; rm -rf "$out"; defaults delete "$program" >/dev/null 2>&1 || true; rm -f "$HOME/Library/Preferences/$program.plist"' EXIT
 arch="$(uname -m)"
@@ -14,6 +14,10 @@ derived="${BETTERSHOT_DERIVED_DATA:-.build/tests}"
 # locked, keep the display awake while the checks run, and kill any check
 # program that outlives BETTERSHOT_CHECK_TIMEOUT seconds.
 check_timeout="${BETTERSHOT_CHECK_TIMEOUT:-600}"
+if [[ ! "$check_timeout" =~ ^[1-9][0-9]*$ ]]; then
+    echo "FAIL BETTERSHOT_CHECK_TIMEOUT must be a whole number of seconds, got '$check_timeout'" >&2
+    exit 1
+fi
 console_locked() {
     [[ "$(ioreg -n Root -d1 -a 2>/dev/null | plutil -extract IOConsoleLocked raw -o - - 2>/dev/null)" == "true" ]]
 }
@@ -24,7 +28,7 @@ if console_locked; then
     echo "FAIL the console session is locked; integration checks stall while the Mac is locked. Unlock it and rerun." >&2
     exit 1
 fi
-caffeinate -d -i -w $ >/dev/null 2>&1 &
+caffeinate -d -i -w $$ >/dev/null &
 # Runs one check program with BETTERSHOT_TESTING=1. On timeout it saves a stack
 # sample to .build/check-hangs and fails instead of waiting forever.
 run_check() {
