@@ -106,6 +106,39 @@ nonisolated enum ScreenshotFileNaming {
             .appendingPathExtension(pathExtension)
     }
 
+    /// A batch-resized copy of `sourceURL`: `shot.jpg` at 1280 × 800 becomes
+    /// `shot-1280x800.png`, so the copy sorts beside its source and names its
+    /// size. The source's name is sanitised like a rendered template; a name
+    /// with nothing left falls back to `defaultTemplate`.
+    static func resizedFileName(
+        of sourceURL: URL,
+        width: Int,
+        height: Int,
+        extension pathExtension: String = "png",
+        context: Context = Context()
+    ) -> String {
+        // Count bytes, not characters: the size suffix and a collision counter
+        // must still fit under the 255-byte name limit for non-ASCII names.
+        let stem = prefix(sanitized(sourceURL.deletingPathExtension().lastPathComponent), utf8Bytes: 200)
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        let base = stem.isEmpty ? sanitized(render(defaultTemplate, context: context)) : stem
+        let ext = sanitized(pathExtension)
+        let name = "\(base)-\(width)x\(height)"
+        return ext.isEmpty ? name : "\(name).\(ext)"
+    }
+
+    /// The longest run of whole characters from the start of `text` that fits in `maxBytes` of UTF-8.
+    private static func prefix(_ text: String, utf8Bytes maxBytes: Int) -> String {
+        var result = ""
+        var byteCount = 0
+        for character in text {
+            byteCount += character.utf8.count
+            guard byteCount <= maxBytes else { break }
+            result.append(character)
+        }
+        return result
+    }
+
     /// `sourceURL`'s file name carrying `pathExtension` instead of its own.
     static func fileName(of sourceURL: URL, extension pathExtension: String) -> String {
         sourceURL.deletingPathExtension().appendingPathExtension(pathExtension).lastPathComponent

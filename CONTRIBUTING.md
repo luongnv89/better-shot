@@ -280,6 +280,18 @@ the earlier ratio layout as an oracle, and
 [CanvasSizeIntegration.swift](Tests/CanvasSizeIntegration.swift) checks exported pixel
 sizes through the production renderer.
 
+Batch resize (`BatchResizeEngine`) renders several images at one fixed size through
+`AnnotationRenderer.render` with only the chosen background
+(`BatchResizeEngine.settings(background:)`: no padding, corners, or shadow), one image
+at a time, as lossless PNGs. Each copy is named
+`ScreenshotFileNaming.resizedFileName` (`shot-1280x800.png`) and made unique through
+`uniqueURL` against existing files, earlier copies in the batch, and every source, so
+a batch never overwrites a file or writes to a source. One result per image keeps a
+failure from stopping the rest. [BatchResizeCheck.swift](Tests/BatchResizeCheck.swift)
+covers names, collisions, and failures with a stand-in renderer, and
+[BatchResizeIntegration.swift](Tests/BatchResizeIntegration.swift) checks the
+production pixels.
+
 The image offset (`AnnotationBackgroundSettings.imageOffset`) moves the card after
 alignment places it, inside the same layout. On each axis -1 reaches the left or top canvas
 edge, +1 the right or bottom edge, 0 keeps the aligned position, and values between move in
@@ -545,6 +557,7 @@ with `make test` when production code changes.
 | Interactive native window selection, pixels, staging, preview, and Escape (requires existing Screen Recording permission) | `BETTERSHOT_CHECK_WINDOW_CAPTURE=1 bash Tests/run-exports.sh` |
 | Screenshot Copy/Save and private storage | `BETTERSHOT_CHECK_SCREENSHOT_SAVING=1 bash Tests/run-exports.sh` |
 | Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
+| Batch resize to App Store and custom sizes on a chosen background, per-image failures, output names, and untouched sources | `BETTERSHOT_CHECK_BATCH_RESIZE=1 bash Tests/run-exports.sh` |
 | Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
 | Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
 | Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |

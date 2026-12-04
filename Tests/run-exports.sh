@@ -94,6 +94,17 @@ if [[ "${BETTERSHOT_CHECK_DEVICE_FRAME_PICKER:-0}" == "1" ]]; then
     device_frame_picker
     exit 0
 fi
+batch_resize() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/BatchResizeIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/BatchResizeIntegration"
+    BETTERSHOT_TESTING=1 "$out/BatchResizeIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_BATCH_RESIZE:-0}" == "1" ]]; then
+    batch_resize
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -119,3 +130,4 @@ shadows
 background_noise
 device_frames
 device_frame_picker
+batch_resize
