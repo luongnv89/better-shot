@@ -384,6 +384,46 @@ geometry, layouts, and the journal, and
 [DeviceFramePickerIntegration.swift](Tests/DeviceFramePickerIntegration.swift) checks exported
 pixels, both previews, the sidecar, presets, and undo.
 
+Two-image layouts (#9) put a second image beside (Side by Side) or below (Stacked) the
+screenshot on one background. The types live in `AnnotationComparison.swift`:
+`ComparisonGeometry` (orientation, split 20–80%, gap 0–20%, swapped) clamps in its only
+initializer, which the inspector, undo, and decoding all go through, and changes only through
+value-returning transitions; image 2 is `SecondImageState`, either a `StagedSecondImage` (the
+file picked with Choose Image…, read in place and never written anywhere) or a
+`CommittedSecondImage`, the companion file `<stem>.second.png` beside the History image.
+`ScreenshotHistoryStore.commitAnnotations` writes the companion (PNG bytes as they are, other
+formats re-encoded as PNG) before anything else and is the only place a staged image becomes a
+committed one, so a picked path never reaches the sidecar. `removeAnnotations`, `delete`, and
+`MediaGalleryItem.localFiles` (History files only) remove it; a commit without a comparison
+removes it too. The sidecar keeps the optional `comparison` key on `AnnotationDocument`
+(omitted without one; version stays 2; nothing is added to `StoredBackground`, which presets and
+Default Look share); a comparison without image 2 does not decode and is dropped on its own,
+and a decoded companion name resolves only to its own display image's `<stem>.second.png`.
+`AnnotationBackgroundLayout.make(contentSize:settings:comparison:)`
+(`AnnotationBackgroundLayout+Comparison.swift`) builds one composition card that the canvas pads,
+aligns, and offsets like a single screenshot: along the split the slots follow the split ratio,
+with the screenshot at its native size on ratio canvases (`imageRect` stays the screenshot's,
+so annotations, crop, and hit-testing follow its slot under Swap), image 2 fills its slot's
+length at its own aspect ratio, the gap is a share of the two slots' length, and both images
+land on whole pixels. Only image 2's aspect ratio matters, so its preview lays out like the file.
+Swap reverses the slot order; the screenshot stays the base image. Switching orientation changes
+geometry only. While a comparison is shown, `resolved(forComparison:)` hides the device frame
+and turns Fill into Fit (the stored settings keep both); each photo gets its own border,
+corners, and shadow (both shadows go down before either photo), the camera turns the pair as
+one card, scene blur covers it, and Screenshot progressive blur stays on the screenshot. The
+exporter (`AnnotationBackgroundRenderer+Comparison.swift`) decodes image 2 at full resolution
+from its file, the live canvas (`AnnotationCanvas+Comparison.swift`) and settled preview draw
+the same layout scaled, and the PNG cache key adds the geometry and image 2's bytes (nothing
+without a comparison). The Second Image section (`AnnotationComparisonInspector.swift`) holds
+Choose Image…, the orientation, Split and Gap sliders, Swap, Replace…, and Remove; each change
+is one undo step and a slider drag is one step. Before a commit replaces or removes the
+companion, `detachCommittedSecondImageSteps` points older undo steps at a private copy.
+[ImageComparisonCheck.swift](Tests/ImageComparisonCheck.swift) checks clamping, decoding, the
+sidecar rules, slot geometry, and undo steps, and
+[ImageComparisonIntegration.swift](Tests/ImageComparisonIntegration.swift) checks exported
+pixels, both previews and the editor canvas, the cache key, frames and Fill, the companion
+file's lifecycle, reopening, old sidecars, and undo.
+
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
 saved project must not overwrite those defaults. No Background retains framing
@@ -563,6 +603,7 @@ with `make test` when production code changes.
 | Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |
 | Device frames in exports, both previews, and the editor canvas, with background, padding, shadow, and camera (also writes renders to `.build/device-frame-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME=1 bash Tests/run-exports.sh` |
 | The device-frame picker: MacBook display padding and background in exports and both previews, the saved frame, presets, and undo order (also writes renders and inspector snapshots to `.build/device-frame-picker-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME_PICKER=1 bash Tests/run-exports.sh` |
+| Two-image layouts: side by side and stacked placement, split, gap and swap in exports, both previews, and the editor canvas, the cache key, the companion file, the sidecar, and undo order (also writes renders and inspector snapshots to `.build/image-comparison-snapshots`) | `BETTERSHOT_CHECK_COMPARISON=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |
