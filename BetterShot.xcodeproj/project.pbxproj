@@ -53,6 +53,7 @@
 		328ADEC511F4BFC1C5DBE414 /* EscapeKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178C37EB6125E1A3345A3BFB /* EscapeKey.swift */; };
 		338611E83AC0C47B0B3272F7 /* ShortcutActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 098DDCECCCE5591FAA09480B /* ShortcutActions.swift */; };
 		353B1702C132C0905378554E /* RecordingClipTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E009F062BFEA7BC0DDE5C8 /* RecordingClipTimeline.swift */; };
+		36A3F81698E9BD3F2E2F3EEE /* AnnotationBackgroundLayout+Comparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6874B42B8679F620880011F0 /* AnnotationBackgroundLayout+Comparison.swift */; };
 		36AE41B4746338DBA7F192D6 /* PreviewWindowCaptureExclusion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036620C86E40600826E3930C /* PreviewWindowCaptureExclusion.swift */; };
 		37000BC29C1251CAF994FE0F /* CameraRecordingManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E8333B22E7E66B67D75E2D2 /* CameraRecordingManager.swift */; };
 		373BC289BF3F9A842CA12CF0 /* VideoTrimSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB02705C403A4D300A1000F /* VideoTrimSelection.swift */; };
@@ -129,6 +130,7 @@
 		8023C4C4CBE10CB12EDF5508 /* AnnotationEditorActivationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F5541590A45676EFD6B276 /* AnnotationEditorActivationPolicy.swift */; };
 		802FA2BCA250E8FCCE8909BA /* RecordingClipTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979BD0C592163200160BDC49 /* RecordingClipTimelineView.swift */; };
 		82252227C16A8C9208C7FF60 /* AnnotationBackgroundPreviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBB04739A2E2BF3D541F2161 /* AnnotationBackgroundPreviewViews.swift */; };
+		82B522C01449121F182A3A36 /* AnnotationComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2B1A91E0ACC8D1E32BEB8B /* AnnotationComparison.swift */; };
 		850AEF48C527482C262F8B7F /* AnnotationImageTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F04630C0BC05429FF7BF67 /* AnnotationImageTransform.swift */; };
 		85CCAB85BAAB94FBC1A9B5A9 /* RegionGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B128F33D1CBF0CBB6A6852 /* RegionGeometry.swift */; };
 		85FA3C0AC731BFFCF9840E69 /* AnnotationInspectorStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF466A0DB404559DBF22E36 /* AnnotationInspectorStyle.swift */; };
@@ -351,6 +353,7 @@
 		6640DC7F9E4B35D642271AE7 /* ScreenCapturePermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapturePermission.swift; sourceTree = "<group>"; };
 		674519179B33EE7750D1D543 /* ArrowTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrowTypes.swift; sourceTree = "<group>"; };
 		679F127F74BFC991CCDCA27B /* R2CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = R2CredentialStore.swift; sourceTree = "<group>"; };
+		6874B42B8679F620880011F0 /* AnnotationBackgroundLayout+Comparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnnotationBackgroundLayout+Comparison.swift"; sourceTree = "<group>"; };
 		6C7176ADE1967DC48C637FA1 /* TeleprompterSpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterSpeechEngine.swift; sourceTree = "<group>"; };
 		6DF756E8731F8B1D3740E4FD /* InkPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkPath.swift; sourceTree = "<group>"; };
 		6E2F24D02A45E5CCEED58A37 /* AnnotationEditorModel+History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnnotationEditorModel+History.swift"; sourceTree = "<group>"; };
@@ -467,6 +470,7 @@
 		E81D23160CE9233D7BFCA30F /* AnnotationBackgroundPresetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationBackgroundPresetStore.swift; sourceTree = "<group>"; };
 		E9202137FD47A6C9FF7EEB39 /* AnnotationMockupEffectsInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationMockupEffectsInspector.swift; sourceTree = "<group>"; };
 		EAF8DA987BF5F1A222F319ED /* AnnoEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnoEditor.swift; sourceTree = "<group>"; };
+		EB2B1A91E0ACC8D1E32BEB8B /* AnnotationComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationComparison.swift; sourceTree = "<group>"; };
 		EC91594D79B3D54FA54835A1 /* OverlaySettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlaySettingsTab.swift; sourceTree = "<group>"; };
 		EC98709615BCFD7C3C15600A /* CurvedArrow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurvedArrow.swift; sourceTree = "<group>"; };
 		EE6013043C27F30509A03C16 /* MenuBarPopoverController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverController.swift; sourceTree = "<group>"; };
@@ -609,6 +613,7 @@
 				FE35FD31C764306466AF2955 /* AnnotationBackground.swift */,
 				061AE6D677E2E3AB437A6738 /* AnnotationBackgroundInspector.swift */,
 				FA193D0606AD96AC7616D674 /* AnnotationBackgroundLayout.swift */,
+				6874B42B8679F620880011F0 /* AnnotationBackgroundLayout+Comparison.swift */,
 				AF5ABDA478918288E8E161FD /* AnnotationBackgroundLayout+FixedSize.swift */,
 				4262ECA8DF451BA2193A0F3A /* AnnotationBackgroundNoise.swift */,
 				7CF0654C7637C0E5A554F8A7 /* AnnotationBackgroundNoiseViews.swift */,
@@ -623,6 +628,7 @@
 				756F1005B44AD1F541E04CFF /* AnnotationCanvas.swift */,
 				A9F71657FDE5C36E68F89834 /* AnnotationCanvasSizeMenu.swift */,
 				71CCE4CA81643E4ECF90DB08 /* AnnotationCanvasSizePreset.swift */,
+				EB2B1A91E0ACC8D1E32BEB8B /* AnnotationComparison.swift */,
 				2F7378F3CC5B8D8FDD885D11 /* AnnotationCropModels.swift */,
 				C1546D84751A7403E9E6ACF0 /* AnnotationCropOverlay.swift */,
 				B6A3E940C262BCFCF8AEF1DC /* AnnotationCursor.swift */,
@@ -940,6 +946,7 @@
 				DE7DD919B4B11F0837F2E146 /* AnnoTextEditorOverlay.swift in Sources */,
 				E129F8B6CE468246CA52897C /* AnnotationBackground.swift in Sources */,
 				CFE6DCC81F16975D9C5571D1 /* AnnotationBackgroundInspector.swift in Sources */,
+				36A3F81698E9BD3F2E2F3EEE /* AnnotationBackgroundLayout+Comparison.swift in Sources */,
 				A44824D26A99F676B91B6FF0 /* AnnotationBackgroundLayout+FixedSize.swift in Sources */,
 				1E0F95693AA2459C49581D13 /* AnnotationBackgroundLayout.swift in Sources */,
 				7FAB1EC3071EB5312885FA96 /* AnnotationBackgroundNoise.swift in Sources */,
@@ -955,6 +962,7 @@
 				9085E7EFE9BCC5606CA22DEF /* AnnotationCanvas.swift in Sources */,
 				3CA1FE1A8C807896AA5641BC /* AnnotationCanvasSizeMenu.swift in Sources */,
 				DA3ED7AE1AA9BF927A9F76B3 /* AnnotationCanvasSizePreset.swift in Sources */,
+				82B522C01449121F182A3A36 /* AnnotationComparison.swift in Sources */,
 				44601DAC2783F0755C8D58BA /* AnnotationCropModels.swift in Sources */,
 				8BF5172EE59AE9CAA014B690 /* AnnotationCropOverlay.swift in Sources */,
 				A955FD8E0AA95551C47D1906 /* AnnotationCursor.swift in Sources */,
