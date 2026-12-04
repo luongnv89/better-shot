@@ -791,7 +791,7 @@ struct ExportIntegration {
         precondition(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
         for frame in 0..<Int(duration * 30) {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+            try await MovieWriting.waitUntilReady(input, frame: frame)
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
             let pixelBuffer = buffer!
@@ -811,7 +811,7 @@ struct ExportIntegration {
                     pixelBuffer, withPresentationTime: CMTime(value: Int64(frame), timescale: 30)))
         }
         input.markAsFinished()
-        await writer.finishWriting()
+        try await MovieWriting.finish(writer, duration: duration)
         precondition(writer.status == .completed)
     }
 }

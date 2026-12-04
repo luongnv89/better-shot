@@ -623,6 +623,17 @@ a running signed dev app and invalidating its Screen Recording permission. Quit 
 app before rebuilding its `.build` bundle. Always use the runners; never substitute production
 credentials to make a test pass.
 
+Keep the Mac unlocked and awake while the integration checks run: a locked or
+sleeping console session stalls AppKit transitions and AVFoundation encoding.
+`Tests/run-exports.sh` fails at once if the session is locked, holds a
+`caffeinate` display assertion while it runs, prints each program's `TIME`,
+and kills any check program that runs longer than `BETTERSHOT_CHECK_TIMEOUT`
+seconds (default 600;
+`ExportIntegration`, the slowest, takes about 80), saving a stack sample to `.build/check-hangs` and
+failing with the session's lock state. Raise the limit on a slow machine. Inside
+`ExportIntegration`, generating the source movie fails with the same lock state
+when `AVAssetWriter` stops making progress.
+
 For a logic regression, add a small check against production code. Standalone
 checks are `Tests/*Check.swift`; an optional matching `.sources` file lists the
 production files to compile. For example, [FileNamingCheck.sources](Tests/FileNamingCheck.sources)
