@@ -286,12 +286,15 @@ final class ScreenshotHistoryStore {
     /// - Overwrites the display image with the freshly rendered composite.
     /// - Writes the editable `.bettershot` sidecar document so the annotations
     ///   can be re-opened and edited later.
+    /// - Commits a two-image layout's image 2 (#9) to its companion file
+    ///   (`<stem>.second.png`), the only place a staged image turns into the
+    ///   committed one the sidecar stores, or removes the file without one.
     @discardableResult
     func commitAnnotations(
         displayURL: URL,
         baseURL: URL,
         renderedURL: URL,
-        document: AnnotationDocument
+        document: AnnotationDocument, comparison: AnnotationComparisonSource? = nil
     ) -> URL {
         let displayURL = isHistoryURL(displayURL)
             ? displayURL
@@ -302,6 +305,8 @@ final class ScreenshotHistoryStore {
         guard isHistoryURL(displayURL) else { return displayURL }
 
         do {
+            // Image 2 first: if it cannot be written, nothing else changes.
+            var document = try Self.commitSecondImage(comparison, displayURL: displayURL, into: document)
             let baseDestination = Self.baseImageURL(for: displayURL)
 
             // Keep the canonical base image (`<stem>.base.<ext>`) in sync with
@@ -331,10 +336,8 @@ final class ScreenshotHistoryStore {
             try FileManager.default.copyItem(at: renderedURL, to: displayURL)
 
             // Persist the editable sidecar document.
-            var document = document
             document.baseImageFileName = baseDestination.lastPathComponent
-            let data = try JSONEncoder().encode(document)
-            try data.write(to: Self.editDocumentURL(for: displayURL), options: .atomic)
+            try JSONEncoder().encode(document).write(to: Self.editDocumentURL(for: displayURL), options: .atomic)
 
             if let index = items.firstIndex(where: { $0.fileName == displayURL.lastPathComponent }) {
                 let imageSize = ScreenshotImageLoader.imageSize(at: displayURL) ?? .zero
@@ -373,6 +376,7 @@ final class ScreenshotHistoryStore {
             if FileManager.default.fileExists(atPath: documentURL.path) {
                 try FileManager.default.removeItem(at: documentURL)
             }
+            try Self.removeSecondImage(for: displayURL)
 
             if let index = items.firstIndex(where: { $0.fileName == displayURL.lastPathComponent }) {
                 let imageSize = ScreenshotImageLoader.imageSize(at: displayURL) ?? .zero
@@ -418,7 +422,7 @@ final class ScreenshotHistoryStore {
             auxiliaryURLs = [
                 item.url,
                 Self.baseImageURL(for: item.url),
-                Self.editDocumentURL(for: item.url)
+                Self.editDocumentURL(for: item.url), Self.secondImageURL(for: item.url)
             ]
         }
 

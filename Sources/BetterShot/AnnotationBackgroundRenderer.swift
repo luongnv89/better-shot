@@ -39,15 +39,18 @@ nonisolated enum AnnotationBackgroundRenderer {
         )
     }
 
+    /// `comparison` adds image 2 beside or below the screenshot (#9). Both
+    /// photos get their own border, corners and shadow; camera projection and
+    /// scene blur take in the pair; annotations stay on the screenshot.
     static func compose(
         contentImage: CGImage,
         settings: AnnotationBackgroundSettings,
-        colorSpace: CGColorSpace,
+        colorSpace: CGColorSpace, comparison: AnnotationComparisonImage? = nil,
         foregroundOverlay: ForegroundOverlay? = nil,
         canvasOverlay: CanvasOverlay? = nil
     ) throws -> CGImage {
         let contentSize = CGSize(width: contentImage.width, height: contentImage.height)
-        let layout = AnnotationBackgroundLayout.make(contentSize: contentSize, settings: settings)
+        let (settings, layout) = resolvedLayout(settings, contentSize: contentSize, comparison: comparison)
         let width = max(1, Int(ceil(layout.canvasSize.width)))
         let height = max(1, Int(ceil(layout.canvasSize.height)))
 
@@ -69,7 +72,7 @@ nonisolated enum AnnotationBackgroundRenderer {
 
         let borderWidth = settings.screenshotBorderThickness(for: contentSize) * layout.contentScale
         let deviceFrame = exportDeviceFrame(settings, layout: layout, contentSize: contentSize, canvas: canvasRect.size)
-        let imageRect = deviceFrame?.imageRect ?? (settings.fixedCanvasSize == nil ? pixelAlignedImageRect(
+        let imageRect = deviceFrame?.imageRect ?? (snapsToNativePixels(settings, layout) ? pixelAlignedImageRect(
             flipped(layout.imageRect, canvasHeight: CGFloat(height)),
             contentSize: contentSize,
             canvasSize: canvasRect.size,
@@ -77,9 +80,10 @@ nonisolated enum AnnotationBackgroundRenderer {
         ) : flipped(layout.imageRect, canvasHeight: CGFloat(height)))
         let frameGeometry = AnnotationScreenshotFrameGeometry(
             imageRect: imageRect,
-            cardRect: imageRect.insetBy(dx: -borderWidth, dy: -borderWidth),
-            settings: settings, cornerMultipliers: layout.cornerRadiusMultipliers(for: settings)
+            cardRect: primaryCardRect(layout, imageRect: imageRect, borderWidth: borderWidth, canvasHeight: height),
+            settings: settings, cornerMultipliers: layout.primaryCornerMultipliers(for: settings)
         )
+        let secondPhoto = comparisonPhoto(comparison, layout: layout, settings: settings, canvasHeight: height)
         let clipPath = deviceFrame?.screenClipPath ?? frameGeometry.imagePath
         let usesSceneBlur = settings.progressiveBlur.isActive
             && settings.progressiveBlur.edgeMode == .bleed
@@ -106,12 +110,13 @@ nonisolated enum AnnotationBackgroundRenderer {
                 throw CocoaError(.fileWriteUnknown)
             }
 
+            // Both shadows go down before either photo, so neither shades the other.
+            secondPhoto?.drawBacking(settings, castsShadow: true, in: foregroundContext)
             drawCardBacking(
-                settings, deviceFrame: deviceFrame,
-                geometry: frameGeometry,
-                castsShadow: true,
-                context: foregroundContext
+                settings, deviceFrame: deviceFrame, geometry: frameGeometry,
+                castsShadow: true, context: foregroundContext
             )
+            secondPhoto?.drawImage(in: foregroundContext)
             drawScreen(displayedImage, in: imageRect, clip: clipPath, frame: deviceFrame, context: foregroundContext)
             foregroundOverlay?(foregroundContext, layout, imageRect, clipPath)
 
@@ -119,7 +124,7 @@ nonisolated enum AnnotationBackgroundRenderer {
                 throw CocoaError(.fileWriteUnknown)
             }
 
-            let topLeftImageRect = flipped(imageRect, canvasHeight: CGFloat(height))
+            let topLeftImageRect = cameraPivotRect(layout, imageRect: imageRect, canvasHeight: height)
             let projection = AnnotationCameraGeometry.projection(
                 sourceRect: canvasRect,
                 imageRect: topLeftImageRect,
@@ -134,11 +139,10 @@ nonisolated enum AnnotationBackgroundRenderer {
                 into: context
             )
         } else {
-            drawCardBacking(
-                settings, deviceFrame: deviceFrame,
-                geometry: frameGeometry,
-                castsShadow: settings.isEnabled, context: context
-            )
+            secondPhoto?.drawBacking(settings, castsShadow: settings.isEnabled, in: context)
+            drawCardBacking(settings, deviceFrame: deviceFrame, geometry: frameGeometry,
+                            castsShadow: settings.isEnabled, context: context)
+            secondPhoto?.drawImage(in: context)
             drawScreen(displayedImage, in: imageRect, clip: clipPath, frame: deviceFrame, context: context)
             foregroundOverlay?(context, layout, imageRect, clipPath)
         }
@@ -460,7 +464,7 @@ nonisolated enum AnnotationBackgroundRenderer {
         context.restoreGState()
     }
 
-    private static func flipped(_ rect: CGRect, canvasHeight: CGFloat) -> CGRect {
+    static func flipped(_ rect: CGRect, canvasHeight: CGFloat) -> CGRect {
         CGRect(
             x: rect.minX,
             y: canvasHeight - rect.maxY,

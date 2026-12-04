@@ -19,7 +19,8 @@ enum AnnotationRenderer {
     }()
 
     nonisolated private static func pngCacheKey(
-        sourceURL: URL, shapes: [AnnoShape], background: AnnotationBackgroundSettings
+        sourceURL: URL, shapes: [AnnoShape], background: AnnotationBackgroundSettings,
+        comparison: AnnotationComparisonSource?
     ) -> NSData? {
         // Hash file contents so overwrites with the same path, size, or timestamp
         // cannot return stale pixels. Missing/unreadable dependencies bypass reuse.
@@ -36,6 +37,14 @@ enum AnnotationRenderer {
             guard let data = try? Data(contentsOf: wallpaper.url, options: .mappedIfSafe) else { return nil }
             digest.update(data: data)
         }
+        // Only a comparison adds to the key, so every other key stays as it was.
+        if let comparison {
+            guard let geometry = try? encoder.encode(comparison.geometry),
+                  let second = try? Data(contentsOf: comparison.secondImageURL, options: .mappedIfSafe)
+            else { return nil }
+            digest.update(data: geometry)
+            digest.update(data: second)
+        }
         return Data(digest.finalize()) as NSData
     }
 
@@ -46,6 +55,7 @@ enum AnnotationRenderer {
         sourceURL: URL,
         shapes: [AnnoShape],
         backgroundSettings: AnnotationBackgroundSettings = AnnotationBackgroundSettings(),
+        comparison: AnnotationComparisonSource? = nil,
         destinationURL: URL,
         contentType: UTType
     ) async throws {
@@ -54,6 +64,7 @@ enum AnnotationRenderer {
                 sourceURL: sourceURL,
                 shapes: shapes,
                 backgroundSettings: backgroundSettings,
+                comparison: comparison,
                 destinationURL: destinationURL,
                 contentType: contentType
             )
@@ -63,13 +74,15 @@ enum AnnotationRenderer {
     static func renderToTemporaryFileInBackground(
         sourceURL: URL,
         shapes: [AnnoShape],
-        backgroundSettings: AnnotationBackgroundSettings = AnnotationBackgroundSettings()
+        backgroundSettings: AnnotationBackgroundSettings = AnnotationBackgroundSettings(),
+        comparison: AnnotationComparisonSource? = nil
     ) async throws -> URL {
         try await Task.detached(priority: .userInitiated) {
             try renderToTemporaryFile(
                 sourceURL: sourceURL,
                 shapes: shapes,
-                backgroundSettings: backgroundSettings
+                backgroundSettings: backgroundSettings,
+                comparison: comparison
             )
         }.value
     }
@@ -77,13 +90,15 @@ enum AnnotationRenderer {
     nonisolated static func renderToTemporaryFile(
         sourceURL: URL,
         shapes: [AnnoShape],
-        backgroundSettings: AnnotationBackgroundSettings = AnnotationBackgroundSettings()
+        backgroundSettings: AnnotationBackgroundSettings = AnnotationBackgroundSettings(),
+        comparison: AnnotationComparisonSource? = nil
     ) throws -> URL {
         let destinationURL = ScreenshotFileNaming.scratchURL("Annotated", extension: "png")
         try render(
             sourceURL: sourceURL,
             shapes: shapes,
             backgroundSettings: backgroundSettings,
+            comparison: comparison,
             destinationURL: destinationURL,
             contentType: .png
         )
@@ -94,6 +109,7 @@ enum AnnotationRenderer {
         sourceURL: URL,
         shapes: [AnnoShape],
         backgroundSettings: AnnotationBackgroundSettings = AnnotationBackgroundSettings(),
+        comparison: AnnotationComparisonSource? = nil,
         destinationURL: URL,
         contentType: UTType
     ) throws {
@@ -103,11 +119,14 @@ enum AnnotationRenderer {
             .appendingPathComponent(".BetterShot-\(UUID().uuidString).\(destinationURL.pathExtension)")
         defer { try? FileManager.default.removeItem(at: stagingURL) }
 
-        let cacheKey = contentType == .png && (!shapes.isEmpty || backgroundSettings.hasRenderableContent)
-            ? pngCacheKey(sourceURL: sourceURL, shapes: shapes, background: backgroundSettings) : nil
+        // A comparison always composes: image 2 is never left out of a render.
+        let composes = backgroundSettings.hasRenderableContent || comparison != nil
+        let cacheKey = contentType == .png && (!shapes.isEmpty || composes)
+            ? pngCacheKey(sourceURL: sourceURL, shapes: shapes, background: backgroundSettings,
+                          comparison: comparison) : nil
         if let cacheKey, let data = pngCache.object(forKey: cacheKey) {
             try Data(referencing: data).write(to: stagingURL)
-        } else if shapes.isEmpty, !backgroundSettings.hasRenderableContent,
+        } else if shapes.isEmpty, !composes,
            contentType == .png,
            let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
            CGImageSourceGetType(source) as String? == UTType.png.identifier {
@@ -120,11 +139,19 @@ enum AnnotationRenderer {
                 // down to device RGB. Previews already render this way.
                 let colorSpace = exportColorSpace(for: sourceImage)
                 let renderedImage: CGImage
-                if backgroundSettings.hasRenderableContent {
+                if composes {
+                    // Image 2 is decoded at full resolution from its file; an
+                    // unreadable one fails the render rather than dropping out.
+                    let secondImage = try comparison.map { comparison in
+                        let image = try loadSourceImage(sourceURL: comparison.secondImageURL)
+                        return AnnotationComparisonImage(geometry: comparison.geometry, image: image,
+                                                         pixelSize: CGSize(width: image.width, height: image.height))
+                    }
                     renderedImage = try AnnotationBackgroundRenderer.compose(
                         contentImage: sourceImage,
                         settings: backgroundSettings,
                         colorSpace: colorSpace,
+                        comparison: secondImage,
                         foregroundOverlay: { context, layout, imageRect, imageClipPath in
                             drawAnnotations(
                                 shapes,
@@ -172,7 +199,8 @@ enum AnnotationRenderer {
             }
         }
         if let cacheKey, pngCache.object(forKey: cacheKey) == nil,
-           cacheKey == pngCacheKey(sourceURL: sourceURL, shapes: shapes, background: backgroundSettings),
+           cacheKey == pngCacheKey(sourceURL: sourceURL, shapes: shapes, background: backgroundSettings,
+                                   comparison: comparison),
            let data = try? Data(contentsOf: stagingURL), data.count <= 32 * 1024 * 1024 {
             pngCache.setObject(data as NSData, forKey: cacheKey, cost: data.count)
         }
