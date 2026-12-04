@@ -24,6 +24,9 @@ struct BatchResizeView: View {
             BatchResizeItemList(store: store)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        // While the slideshow covers the window, only its controls take focus.
+        .disabled(store.slideshow != nil)
+        .accessibilityHidden(store.slideshow != nil)
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         .scrollIndicators(.hidden)
         .background(EditorChrome.workspace)

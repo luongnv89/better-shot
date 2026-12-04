@@ -221,7 +221,7 @@ private struct BatchResizeRow: View {
             Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 .buttonStyle(EditorButtonStyle(horizontalPadding: 8, bordered: true))
                 .help("Show in Finder")
-                .accessibilityLabel("Show \(url.lastPathComponent) in Finder")
+                .accessibilityLabel("Reveal \(url.lastPathComponent) in Finder")
         } else if result.status.isRetryable {
             Button("Retry", action: onRetry)
                 .buttonStyle(EditorButtonStyle(horizontalPadding: 8, bordered: true))
