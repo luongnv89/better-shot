@@ -124,7 +124,7 @@ struct BatchResizeItemList: View {
         }
     }
 
-    private static func isImage(_ url: URL) -> Bool {
+    nonisolated private static func isImage(_ url: URL) -> Bool {
         UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true
     }
 }
@@ -193,16 +193,20 @@ private struct BatchResizeRow: View {
         case .written(let url):
             statusLabel("Saved as \(url.lastPathComponent)", icon: "checkmark.circle.fill", tint: .green)
         case .failed(let message):
-            statusLabel(message, icon: "exclamationmark.triangle.fill", tint: .orange)
+            statusLabel(message, icon: "exclamationmark.triangle.fill", tint: .orange, wraps: true)
         case .cancelled:
             statusLabel("Cancelled", icon: "xmark.circle", tint: .secondary)
         }
     }
 
-    private func statusLabel(_ text: String, icon: String, tint: Color) -> some View {
+    /// `wraps` shows the whole text (a failure's reason) instead of two lines.
+    private func statusLabel(_ text: String, icon: String, tint: Color, wraps: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: icon).foregroundStyle(tint).accessibilityHidden(true)
-            Text(text).foregroundStyle(.secondary).lineLimit(2)
+            Text(text)
+                .foregroundStyle(.secondary)
+                .lineLimit(wraps ? nil : 2)
+                .fixedSize(horizontal: false, vertical: wraps)
         }
         .font(.system(size: 11))
         .help(text)

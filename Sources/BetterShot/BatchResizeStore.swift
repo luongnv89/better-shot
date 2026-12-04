@@ -60,10 +60,12 @@ final class BatchResizeStore {
     @ObservationIgnored private(set) var previewTask: Task<Void, Never>?
 
     init(
-        outputFolder: URL = URL(fileURLWithPath: AppPreferences.saveDirectory, isDirectory: true),
+        outputFolder: URL? = nil,
         runner: @escaping Runner = BatchResizeStore.runEngine
     ) {
-        session = .editing(BatchDraft(outputFolder: outputFolder))
+        // Resolved here, on the main actor, rather than in a nonisolated default argument.
+        let folder = outputFolder ?? URL(fileURLWithPath: AppPreferences.saveDirectory, isDirectory: true)
+        session = .editing(BatchDraft(outputFolder: folder))
         self.runner = runner
         // Default Look seeds the background; the batch offers colors and gradients only.
         let look = AppPreferences.defaultBeautifierConfig.annotationBackgroundSettings.style
@@ -234,7 +236,8 @@ final class BatchResizeStore {
         let runner = runner
         let onResult: @Sendable (Int, BatchResizeEngine.Outcome) -> Void = { [weak self] index, outcome in
             // Never wait for the main actor here: this runs on the engine thread.
-            Task { @MainActor in self?.record(outcome, forItemAt: index, runID: runID) }
+            guard let self else { return }
+            Task { @MainActor in self.record(outcome, forItemAt: index, runID: runID) }
         }
         return Task { [weak self] in
             let report = await Task.detached(priority: .userInitiated) {
@@ -324,7 +327,8 @@ final class BatchResizeStore {
         }
     }
 
-    private final class CancelFlag: @unchecked Sendable {
+    /// Set on the main actor, read on the engine thread, so it is not main-actor isolated.
+    nonisolated private final class CancelFlag: @unchecked Sendable {
         private let lock = NSLock()
         private var cancelled = false
 

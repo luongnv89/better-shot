@@ -48,13 +48,15 @@ struct BatchResizeWindowIntegration {
         let agreement = try await checkPreviewsMatchExport(fixtures, root: directory)
         try await checkCancel(fixtures, root: directory)
         try await checkCloseDuringRun(fixtures, root: directory)
+        try await checkTransferCards(fixtures, root: directory)
         let folderSetting = UserDefaults.standard.object(forKey: "bs_saveDirectory") as? String
         precondition(folderSetting == savedFolderSetting,
                      "choosing a batch folder must never change the screenshot folder setting")
         try await snapshotWindow(fixtures, root: directory)
         print("PASS batch window: add/dedupe/remove, size/background/folder, previews at the target's proportions "
               + "matching the export (\(agreement)), nothing written before Start, ordered progress and results, "
-              + "Retry only failed/cancelled, Cancel and close stop the rest, queued images, engine off main")
+              + "Retry only failed/cancelled, Cancel and close stop the rest, queued images, engine off main, "
+              + "one-copy and all-failed cards")
     }
 
     struct Fixtures {
@@ -232,6 +234,36 @@ struct BatchResizeWindowIntegration {
             differences.append(String(format: "%.2f", difference))
         }
         return "mean difference " + differences.joined(separator: ", ")
+    }
+
+    // MARK: - Transfer cards
+
+    /// AC4: a one-image batch reveals the written copy itself, not the folder;
+    /// a batch where every image fails says so and offers Retry.
+    @MainActor static func checkTransferCards(_ fixtures: Fixtures, root: URL) async throws {
+        let single = BatchResizeStore(runner: EngineProbe().runner)
+        let singleOutput = root.appendingPathComponent("single", isDirectory: true)
+        single.add([fixtures.landscape])
+        single.outputFolder = singleOutput
+        await single.start()?.value
+        guard case .written(let copy) = single.session.results[0].status else {
+            preconditionFailure("the only image is written, got \(single.session.results[0].status)")
+        }
+        precondition(copy.lastPathComponent == "landscape-1280x800.png" && copy != singleOutput)
+        precondition(single.transferStatus == .exported(url: copy), "one written copy reveals that file, "
+                     + "got \(String(describing: single.transferStatus))")
+
+        let broken = BatchResizeStore(runner: EngineProbe().runner)
+        broken.add([fixtures.broken])
+        broken.outputFolder = root.appendingPathComponent("all-failed", isDirectory: true)
+        await broken.start()?.value
+        precondition(broken.session.results.allSatisfy { if case .failed = $0.status { true } else { false } },
+                     "every unreadable image fails: \(broken.session.results.map(\.status))")
+        guard case .failed(let headline, _, let canRetry) = broken.transferStatus,
+              headline == "Batch resize failed", canRetry else {
+            preconditionFailure("an all-failed batch shows the failed card with Retry, "
+                                + "got \(String(describing: broken.transferStatus))")
+        }
     }
 
 }
