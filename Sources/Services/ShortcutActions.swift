@@ -32,8 +32,8 @@ extension ShortcutService {
             RecordingBarPresenter.shared.confirmRecordingAction(action)
         case .mediaGallery:
             MediaGalleryWindowController.shared.open(on: screen)
-        case .openSettings:
-            SettingsWindowController.shared.open(on: screen)
+        case .openSettings, .showApp:
+            openSettingsOrShowApp(action, on: screen)
         case .restoreLastCapture, .pinLastCapture, .editClipboard:
             if action == .editClipboard {
                 do {
@@ -103,5 +103,20 @@ extension ShortcutService {
             overlay.clearAll()
         default: break // Editor actions are dispatched only by their own window.
         }
+    }
+
+    /// Show BetterShot fronts the most recent editor, Studio, Gallery, or Settings
+    /// window, restoring it if minimized; with none open it opens Settings.
+    private func openSettingsOrShowApp(_ action: Action, on screen: NSScreen?) {
+        if action == .showApp {
+            NSApp.unhide(nil)
+            if let window = AppWindowPicker.target(in: NSApp.orderedWindows + NSApp.windows) {
+                if window.isMiniaturized { window.deminiaturize(nil) }
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                return
+            }
+        }
+        SettingsWindowController.shared.open(on: screen)
     }
 }
