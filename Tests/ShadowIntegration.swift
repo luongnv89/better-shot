@@ -29,12 +29,14 @@ struct ShadowIntegration {
         try checkHardShadowGeometry(renders)
         try checkControlsChangeTheSpill(renders)
         let compared = try checkPreviewsMatchExport(renders)
+        let edge = try checkLiveCanvasClipsAtCanvasEdge(renders)
         try checkPersistence()
         try checkClampingAndCacheKey()
         try snapshotControls()
         print("PASS shadow controls: hard offsets land on the expected side in export and previews, "
               + "blur and opacity change the spill, \(compared) adjusted shadows agree across export and "
-              + "previews, legacy backgrounds keep their keys")
+              + "previews, the live canvas cuts the shadow at the canvas edge (\(edge)), "
+              + "legacy backgrounds keep their keys")
     }
 
     /// A 400 × 250 opaque grey screenshot.
@@ -115,9 +117,10 @@ extension ShadowIntegration {
         let height: Int
         let luma: [Double]
 
-        init(_ image: CGImage) {
-            width = image.width
-            height = image.height
+        /// The image's luma, scaled to `size` when one is given.
+        init(_ image: CGImage, size: (width: Int, height: Int)? = nil) {
+            width = size?.width ?? image.width
+            height = size?.height ?? image.height
             let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -363,6 +366,125 @@ extension ShadowIntegration {
             compared += 1
         }
         return compared
+    }
+
+}
+
+// MARK: - Live canvas edge
+
+extension ShadowIntegration {
+
+    /// The editor's real canvas at the default 8% padding, with the shadow
+    /// pushed past the padding by an offset or a wide blur (#24): nothing
+    /// reaches the editor surround, and what is left inside the canvas
+    /// matches the export, which cuts the shadow at the canvas edge.
+    @MainActor static func checkLiveCanvasClipsAtCanvasEdge(_ renders: Renders) throws -> String {
+        var off = edgeSettings()
+        off.shadow = 0
+        let reference = liveCanvas(off, renders)
+        let cases: [(String, AnnotationShadowAdjustments)] = [
+            ("offset", AnnotationShadowAdjustments(offsetX: 0.25)),
+            ("negative offset", AnnotationShadowAdjustments(offsetX: -0.25)),
+            ("blur", AnnotationShadowAdjustments(blur: 3, opacity: 2))
+        ]
+        var report: [String] = []
+        for (name, adjustments) in cases {
+            var settings = edgeSettings()
+            settings.shadowAdjustments = adjustments
+            let live = liveCanvas(settings, renders)
+            let canvas = live.canvas.insetBy(dx: -2 * live.scale, dy: -2 * live.scale)
+            var surround = 0.0
+            for row in 0..<live.pixels.height {
+                for column in 0..<live.pixels.width
+                where !canvas.contains(CGPoint(x: Double(column) + 0.5, y: Double(row) + 0.5)) {
+                    surround = max(surround, abs(live.pixels.value(column, row) - reference.pixels.value(column, row)))
+                }
+            }
+            precondition(surround < 0.01, "\(name): the live shadow must stop at the canvas edge like the export, "
+                         + "the surround darkened by \(surround)")
+            let inner = live.canvas.insetBy(dx: 2 * live.scale, dy: 2 * live.scale).integral
+            let cropped = Pixels(live.image.cropping(to: inner)!)
+            let export = Pixels(try exportImage(settings, renders), size: (cropped.width, cropped.height))
+            let liveSpill = spillDarkness(cropped), exportSpill = spillDarkness(export)
+            precondition(exportSpill > 0.02, "\(name): the export must keep a spill inside the canvas, \(exportSpill)")
+            precondition(abs(liveSpill - exportSpill) <= exportSpill * 0.3,
+                         "\(name): live spill inside the canvas \(liveSpill), export \(exportSpill)")
+            report.append(String(format: "%@ surround %.3f, spill %.3f/%.3f", name, surround, liveSpill, exportSpill))
+        }
+        return report.joined(separator: "; ")
+    }
+
+    /// Default padding and strength on a white canvas. Glow has no drop of its
+    /// own: offscreen, `cacheDisplay` draws a SwiftUI shadow's vertical offset
+    /// flipped, so the check keeps every shadow symmetric top to bottom.
+    static func edgeSettings() -> AnnotationBackgroundSettings {
+        var settings = AnnotationBackgroundSettings()
+        settings.style = .solid(.white)
+        settings.shadowStyle = .glow
+        return settings
+    }
+
+    static func exportImage(_ settings: AnnotationBackgroundSettings, _ renders: Renders) throws -> CGImage {
+        try AnnotationRenderer.render(sourceURL: renders.source, shapes: [], backgroundSettings: settings,
+                                      destinationURL: renders.output, contentType: .png)
+        return CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithURL(renders.output as CFURL, nil)!, 0, nil)!
+    }
+
+    /// Mean darkness of the canvas's padding bands left and right of the
+    /// card, where the offset or blurred spill lands before the edge.
+    static func spillDarkness(_ pixels: Pixels) -> Double {
+        let band = max(2, Int(Double(min(pixels.width, pixels.height)) * 0.05))
+        var total = 0.0, count = 0
+        for row in 0..<pixels.height {
+            for column in 0..<pixels.width where column < band || column >= pixels.width - band {
+                total += 1 - pixels.value(column, row)
+                count += 1
+            }
+        }
+        return total / Double(count)
+    }
+
+    /// A live canvas render, with the canvas frame in its pixels.
+    struct LiveCanvas {
+        let pixels: Pixels
+        let image: CGImage
+        let canvas: CGRect
+        let scale: CGFloat
+    }
+
+    /// The editor's `AnnotationCanvas`, hosted in a wide window on white, so
+    /// the surround left and right of the canvas shows any stray shadow.
+    @MainActor static func liveCanvas(
+        _ settings: AnnotationBackgroundSettings, _ renders: Renders
+    ) -> LiveCanvas {
+        let model = AnnotationEditorModel()
+        defer { model.releaseEditorResources() }
+        model.load(url: renders.source)
+        model.backgroundSettings = settings
+        let viewport = CGSize(width: 900, height: 360)
+        let image = NSImage(cgImage: renders.image, size: renders.contentSize)
+        let canvasView = AnnotationCanvas(model: model, image: image, onEditorInteraction: {})
+        let hosting = NSHostingView(rootView: canvasView
+            .frame(width: viewport.width, height: viewport.height)
+            .background(Color.white))
+        hosting.frame = CGRect(origin: .zero, size: viewport)
+        let window = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        defer { window.contentView = nil; window.close() }
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        guard let bitmap = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+            preconditionFailure("the editor canvas failed to render")
+        }
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        let rendered = bitmap.cgImage!
+        let scale = CGFloat(rendered.width) / viewport.width
+        let frame = model.displayCanvasFrame(in: viewport)
+        precondition(frame.minX > 40, "the canvas needs a surround to check, got \(frame)")
+        let canvas = CGRect(x: frame.minX * scale, y: frame.minY * scale,
+                            width: frame.width * scale, height: frame.height * scale)
+        return LiveCanvas(pixels: Pixels(rendered), image: rendered, canvas: canvas, scale: scale)
     }
 
 }
