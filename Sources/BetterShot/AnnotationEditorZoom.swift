@@ -8,7 +8,7 @@ import CoreGraphics
 extension AnnotationEditorModel {
     /// The full canvas size (image + optional background padding) in image pixels.
     var canvasPixelSize: CGSize {
-        AnnotationBackgroundLayout.make(contentSize: imageSize, settings: backgroundSettings).canvasSize
+        backgroundLayout.canvasSize
     }
 
     /// Fill overflows a fixed-size canvas, so the stage clips to it. Cropping drops

@@ -13,6 +13,7 @@ enum AnnotationEditorFocusedField: Hashable {
 }
 
 private enum AnnotationInspectorAdvancedSection: String, Hashable, CaseIterable {
+    case comparison
     case deviceFrame
     case camera
     case progressiveBlur
@@ -80,6 +81,12 @@ struct AnnotationEditorInspector: View {
                         }
                     }
                 }
+
+                AnnotationComparisonSection(
+                    model: model,
+                    isExpanded: expansionBinding(for: .comparison),
+                    onEditorAction: onEditorAction
+                )
 
                 AnnotationDeviceFrameSection(
                     model: model,
