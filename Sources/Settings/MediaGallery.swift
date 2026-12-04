@@ -291,7 +291,6 @@ struct MediaGalleryContent: View {
                             }
                             .onMoveCommand { direction in
                                 let columns = max(1, Int((geometry.size.width - 48 + 16) / 128))
-                                let index = visible.firstIndex { $0.id == (selection.anchor ?? selection.single) } ?? 0
                                 let offset: Int
                                 switch direction {
                                 case .left: offset = -1
@@ -300,10 +299,23 @@ struct MediaGalleryContent: View {
                                 case .down: offset = columns
                                 @unknown default: return
                                 }
-                                let target = visible[min(max(index + offset, 0), visible.count - 1)].id
-                                selection.select(target)
-                                focusedItem = target
-                                proxy.scrollTo(target)
+                                moveSelection(by: offset, visible: visible,
+                                              extend: NSEvent.modifierFlags.contains(.shift), proxy: proxy)
+                            }
+                            // Shift-arrow arrives as moveLeftAndModifySelection: and friends, which
+                            // onMoveCommand never sees, so the key press extends the selection here.
+                            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                                guard press.modifiers.contains(.shift) else { return .ignored }
+                                let columns = max(1, Int((geometry.size.width - 48 + 16) / 128))
+                                let offset: Int
+                                switch press.key {
+                                case .leftArrow: offset = -1
+                                case .rightArrow: offset = 1
+                                case .upArrow: offset = -columns
+                                default: offset = columns
+                                }
+                                moveSelection(by: offset, visible: visible, extend: true, proxy: proxy)
+                                return .handled
                             }
                         }
                     }
@@ -357,8 +369,8 @@ struct MediaGalleryContent: View {
                     Button("Batch Resize", systemImage: "photo.stack") { batchResize(sources) }
                         .disabled(sources.isEmpty)
                         .help(sources.isEmpty
-                            ? "Select screenshots to resize them together. "
-                                + "Command-click or Shift-click selects more than one."
+                            ? "Select screenshots to resize them together. Command-click, "
+                                + "Shift-click, or Shift with the arrow keys selects more than one."
                             : "Resize the \(sources.count) selected screenshot"
                                 + (sources.count == 1 ? "" : "s") + " together")
                 }
@@ -375,7 +387,10 @@ struct MediaGalleryContent: View {
         .onChange(of: category) { _, category in onCategoryChange(category) }
         .onChange(of: focusedItem) {
             // A click moves focus before its tap gesture runs; only keyboard focus selects here.
+            // VoiceOver moves focus with its cursor, which would collapse a multi-selection, so
+            // VoiceOver users select through the card's Select / Add to Selection actions instead.
             guard let focusedItem, !selection.ids.contains(focusedItem),
+                  !NSWorkspace.shared.isVoiceOverEnabled,
                   ![.leftMouseDown, .leftMouseUp].contains(NSApp.currentEvent?.type) else { return }
             selection.select(focusedItem)
         }
@@ -398,6 +413,17 @@ struct MediaGalleryContent: View {
         MediaGallerySelection.batchSources(visible, ids: selection.ids, id: \.id, source: \.batchResizeSource)
     }
 
+    /// Moves the icon view's keyboard cursor `offset` items from the lead, selecting
+    /// only the target or, with `extend`, the range from the anchor to it.
+    private func moveSelection(by offset: Int, visible: [MediaGalleryItem], extend: Bool, proxy: ScrollViewProxy) {
+        guard !visible.isEmpty else { return }
+        let index = visible.firstIndex { $0.id == (selection.lead ?? selection.single) } ?? 0
+        let target = visible[min(max(index + offset, 0), visible.count - 1)].id
+        selection.move(to: target, visible: visible.map(\.id), extend: extend)
+        focusedItem = target
+        proxy.scrollTo(target)
+    }
+
     private func batchResize(_ sources: [URL]) {
         guard !sources.isEmpty else { return }
         BatchResizeWindowController.shared.open(sources: sources, on: NSApp.keyWindow?.screen)
@@ -410,6 +436,10 @@ struct MediaGalleryContent: View {
                 selection.click(item.id, visible: visible.map(\.id),
                                 command: flags.contains(.command), shift: flags.contains(.shift))
                 if !listView, selection.ids.contains(item.id) { focusedItem = item.id }
+            },
+            onToggleSelection: listView ? nil : {
+                selection.click(item.id, visible: visible.map(\.id), command: true)
+                if selection.ids.contains(item.id) { focusedItem = item.id }
             },
             batchResize: item.batchResizeSource == nil ? nil : {
                 // A right-click inside the selection resizes all of it; elsewhere only that item.
@@ -428,6 +458,8 @@ struct MediaGalleryCard: View {
     var listView = false
     var selected = false
     var onSelect: () -> Void = {}
+    /// Adds this item to the selection or removes it, for VoiceOver's Add to Selection action.
+    var onToggleSelection: (() -> Void)?
     /// Sends this item, or the selection it belongs to, to Batch Resize. Nil for videos and missing files.
     var batchResize: (() -> Void)?
     var batchResizeCount = 1
@@ -492,6 +524,11 @@ struct MediaGalleryCard: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: "Open", open)
         .accessibilityAction(named: "Select", onSelect)
+        .accessibilityActions {
+            if let onToggleSelection {
+                Button(selected ? "Remove from Selection" : "Add to Selection", action: onToggleSelection)
+            }
+        }
         .help(item.title + (item.hasLocalFile ? " — Double-click to open. Right-click for actions." : " — Local source unavailable for editing."))
         .disabled(deleting)
         .alert(cloud ? "Delete this cloud share?" : "Move this capture to Trash?", isPresented: $confirmingDelete) {
