@@ -37,11 +37,15 @@ struct ImageComparisonIntegration {
         try checkFrameAndFillGiveWay(fixtures)
         try checkCommitAndReopen(fixtures)
         try checkLegacySidecars()
+        let effects = try checkCameraBlurAndShadow(fixtures)
+        try checkOrientation(fixtures)
+        try checkFirstSaveFromOutsideHistory(fixtures)
         try checkUndo(fixtures)
         try snapshotControls()
         print("PASS image comparison: both orientations and swap place both images pixel-exact, split and gap, "
               + "previews match the export (\(agreement)), cache key, frames and Fill give way, image 2 written "
-              + "only at commit and cleaned up, reopen and legacy sidecars, ordered undo")
+              + "only at commit and cleaned up, reopen and legacy sidecars, \(effects), EXIF orientation, "
+              + "first save from outside History, ordered undo")
     }
 
     // MARK: - Fixtures
@@ -506,11 +510,18 @@ extension ImageComparisonIntegration {
         legacySettings.deviceFrame = .iPhone
         let shape = AnnoShape(x: 10, y: 12, kind: .geo(GeoProps()))
         let legacy = AnnotationDocument(shapes: [shape], background: legacySettings, baseImageFileName: "a.base.png")
-        let legacyData = try JSONEncoder().encode(legacy)
+        // Sorted keys make the bytes canonical; the default encoder's key order inside
+        // shapes can vary between runs, so compare its output as JSON.
+        let canonical = JSONEncoder()
+        canonical.outputFormatting = [.sortedKeys]
+        let legacyData = try canonical.encode(legacy)
         let decoded = try JSONDecoder().decode(AnnotationDocument.self, from: legacyData)
         precondition(decoded.comparison == nil && decoded.version == 2, "an old sidecar has no comparison")
-        let reencoded = try JSONEncoder().encode(decoded)
+        let reencoded = try canonical.encode(decoded)
         precondition(reencoded == legacyData, "an old sidecar re-encodes byte for byte")
+        let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? NSDictionary
+        let rewritten = try JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? NSDictionary
+        precondition(written == rewritten && written?["comparison"] == nil, "and as the app writes it")
 
         var withComparison = legacy
         withComparison.comparison = StoredComparison(
@@ -529,6 +540,160 @@ extension ImageComparisonIntegration {
         precondition(damaged.comparison == nil && damaged.shapes.count == 1
                      && damaged.backgroundSettings.deviceFrame == .iPhone,
                      "a comparison without image 2 is dropped; the annotations and background still open")
+    }
+}
+
+// MARK: - Camera, scene blur, shadow, orientation, first save
+
+extension ImageComparisonIntegration {
+    /// The camera turns the pair as one card in the canvas as in the export,
+    /// scene blur covers the pair in the settled preview as in the export, and
+    /// both photos cast a shadow.
+    @MainActor static func checkCameraBlurAndShadow(_ fixtures: Fixtures) throws -> String {
+        let geometry = ComparisonGeometry(splitRatio: 0.4, gap: 0.08)
+        let comparison = AnnotationComparisonSource(geometry: geometry, secondImageURL: fixtures.largeSecondURL)
+        let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+
+        // Zoom scales around the pivot, so the pair's pixels stay centred on the pair's card.
+        // (An offscreen snapshot does not capture SwiftUI's projection, so the canvas is
+        // checked through the pivot it hands the same projection.)
+        var zoomed = settings()
+        zoomed.camera.zoom = 0.8
+        let zoomedExport = try export(zoomed, comparison: comparison, fixtures: fixtures)
+        let placed = layout(zoomed, geometry, second: CGSize(width: 360, height: 240))
+        var minX = Int.max, minY = Int.max, maxX = Int.min, maxY = Int.min
+        for row in 0..<zoomedExport.height {
+            for column in 0..<zoomedExport.width where !close(zoomedExport.rgba(column, row), tealPixel, 12) {
+                minX = min(minX, column); maxX = max(maxX, column); minY = min(minY, row); maxY = max(maxY, row)
+            }
+        }
+        let centre = CGPoint(x: CGFloat(minX + maxX + 1) / 2, y: CGFloat(minY + maxY + 1) / 2)
+        precondition(abs(centre.x - placed.cardRect.midX) <= 2 && abs(centre.y - placed.cardRect.midY) <= 2,
+                     "the camera turns the pair around the pair's centre, \(centre) vs \(placed.cardRect)")
+        let display = placed.scaled(to: CGRect(x: 30, y: 12, width: placed.canvasSize.width / 2,
+                                               height: placed.canvasSize.height / 2))
+        precondition(display.cameraPivotFrame == display.cardFrame
+                     && AnnotationBackgroundRenderer.cameraPivotRect(placed, imageRect: .zero, canvasHeight: 1)
+                        == placed.cardRect, "the canvas and the export turn the same card")
+        var tilted = settings()
+        tilted.camera.rotationYDegrees = 18
+        try write(try export(tilted, comparison: comparison, fixtures: fixtures).image,
+                  to: snapshots.appendingPathComponent("camera-export.png"))
+
+        var blurred = settings()
+        blurred.progressiveBlur.isEnabled = true
+        blurred.progressiveBlur.edgeMode = .bleed
+        let blurredExport = try export(blurred, comparison: comparison, fixtures: fixtures)
+        let sharp = try export(settings(), comparison: comparison, fixtures: fixtures)
+        let slots = layout(settings(), geometry, second: CGSize(width: 360, height: 240)).comparison!
+        let area = slots.secondaryImage
+        var changed = 0
+        for row in Int(area.minY)..<Int(area.maxY) {
+            for column in Int(area.minX)..<Int(area.maxX)
+            where blurredExport.rgba(column, row) != sharp.rgba(column, row) {
+                changed += 1
+            }
+        }
+        precondition(changed > Int(area.width * area.height) / 20, "scene blur reaches image 2 (\(changed) pixels)")
+        let settled = Pixels(try AnnotationScenePreviewRenderer.render(
+            source: fixtures.image, shapes: [], settings: blurred, contentPixelWidth: size.width / 2,
+            colorSpace: srgb, comparison: AnnotationComparisonImage(
+                geometry: geometry, image: fixtures.largeSecond, pixelSize: CGSize(width: 360, height: 240))))
+        let blur = bestAlignment(settled, blurredExport.resized(width: settled.width, height: settled.height))
+        precondition(blur.difference < 0.03 && blur.correlation > 0.95,
+                     "the settled scene preview blurs the pair as the export does, \(blur)")
+
+        var shadowed = settings()
+        shadowed.shadow = 0.6
+        let shaded = try export(shadowed, comparison: comparison, fixtures: fixtures)
+        for (name, card) in [("screenshot", slots.primaryCard), ("image 2", slots.secondaryCard)] {
+            let column = Int(card.midX), row = Int(card.maxY) + 4
+            precondition(shaded.luma(column, row) < sharp.luma(column, row) - 0.02,
+                         "\(name) casts its own shadow")
+        }
+        return String(format: "camera pivot, scene blur settled r=%.3f, two shadows", blur.correlation)
+    }
+
+    /// Stored 160 x 240, red over blue, tagged to turn 90 degrees clockwise: upright it is
+    /// 240 x 160, blue on the left and red on the right, in the size, the export,
+    /// and the canvas, with the low-resolution preview on or off.
+    @MainActor static func checkOrientation(_ fixtures: Fixtures) throws {
+        let oriented = fixtures.output.deletingLastPathComponent().appendingPathComponent("phone photo.jpg")
+        try writeOrientedPhoto(to: oriented)
+        let key = BetterShotPreferences.lowResolutionEditorPreviewKey
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        let comparison = AnnotationComparisonSource(geometry: ComparisonGeometry(), secondImageURL: oriented)
+        let exported = try export(settings(), comparison: comparison, fixtures: fixtures)
+        let slot = layout(settings(), ComparisonGeometry(), second: CGSize(width: 240, height: 160))
+            .comparison!.secondaryImage
+        let left = exported.rgba(Int(slot.minX + slot.width / 4), Int(slot.midY))
+        let right = exported.rgba(Int(slot.minX + slot.width * 3 / 4), Int(slot.midY))
+        precondition(left.blue > 180 && left.red < 80 && right.red > 180 && right.blue < 80,
+                     "the export shows image 2 upright, left \(left) right \(right)")
+        for lowResolution in [false, true] {
+            UserDefaults.standard.set(lowResolution, forKey: key)
+            let model = AnnotationEditorModel()
+            defer { model.releaseEditorResources() }
+            model.load(url: fixtures.source)
+            model.backgroundSettings = settings()
+            model.chooseSecondImage(at: oriented)
+            precondition(model.secondImageSize == CGSize(width: 240, height: 160),
+                         "image 2's size is upright (low resolution \(lowResolution))")
+            let live = try renderCanvas(model, image: fixtures.image)
+            let match = bestAlignment(live, exported.resized(width: live.width, height: live.height))
+            precondition(match.difference < 0.03 && match.correlation > 0.95,
+                         "the canvas shows image 2 as the export does (low resolution \(lowResolution)), \(match)")
+        }
+    }
+
+    static func writeOrientedPhoto(to url: URL) throws {
+        let context = CGContext(data: nil, width: 160, height: 240, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 120, width: 160, height: 120))
+        let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!,
+                                   [kCGImagePropertyOrientation: 6, kCGImageDestinationLossyCompressionQuality: 1]
+                                    as CFDictionary)
+        precondition(CGImageDestinationFinalize(destination))
+    }
+
+    /// A fresh capture's first save goes into History under a new name: image 2's
+    /// companion follows that name, the editor adopts it, and a reopen restores it.
+    @MainActor static func checkFirstSaveFromOutsideHistory(_ fixtures: Fixtures) throws {
+        let oriented = fixtures.output.deletingLastPathComponent().appendingPathComponent("phone photo.jpg")
+        let model = AnnotationEditorModel()
+        defer { model.releaseEditorResources() }
+        model.load(url: fixtures.source)
+        model.backgroundSettings = settings()
+        model.chooseSecondImage(at: oriented)
+        let staged = try export(model.backgroundSettings, comparison: model.comparisonSource, fixtures: fixtures)
+        try commit(model)
+        guard let historyURL = model.sourceURL, historyURL != fixtures.source,
+              ScreenshotHistoryStore.shared.hasEditDocument(for: historyURL) else {
+            preconditionFailure("the first save goes into History")
+        }
+        let companion = ScreenshotHistoryStore.secondImageURL(for: historyURL)
+        guard case .committed(let committed) = model.comparison?.secondImage,
+              committed.url(forDisplay: historyURL) == companion else {
+            preconditionFailure("the editor adopts the companion beside the new History image")
+        }
+        let raw = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithURL(companion as CFURL, nil)!, 0, nil)!
+        precondition(raw.width == 240 && raw.height == 160, "the companion is stored upright")
+
+        let reopened = AnnotationEditorModel()
+        defer { reopened.releaseEditorResources() }
+        reopened.load(url: historyURL)
+        precondition(reopened.comparison == model.comparison && reopened.secondImageSize == CGSize(width: 240, height: 160),
+                     "the first save reopens with its second image")
+        let reexported = try export(reopened.backgroundSettings, comparison: reopened.comparisonSource,
+                                    fixtures: fixtures)
+        precondition(maxDifference(reexported, staged) <= 2, "and exports the same picture")
+        precondition(ScreenshotHistoryStore.shared.delete(url: historyURL)
+                     && !FileManager.default.fileExists(atPath: companion.path), "deleting it removes the companion")
     }
 }
 
