@@ -47,7 +47,7 @@ func holdPreviewUnderLivePointer(_ url: URL, attempts: Int = 5,
         if try await keepUnderLivePointer(panel, while: url, for: duration) { return panel }
         overlay.remove(url)
     }
-    preconditionFailure("The pointer left the preview panel in all \(attempts) hover trials; keep it still in tests")
+    preconditionFailure("No hover trial of \(attempts) counted: the pointer left the panel or the main thread stalled")
 }
 
 /// Re-centers `panel` under the pointer every 10 ms. Returns whether the trial counts: the pointer stayed over
