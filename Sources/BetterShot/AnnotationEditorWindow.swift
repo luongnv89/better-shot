@@ -487,7 +487,7 @@ struct AnnotationEditorWindow: View {
             }
         }
         .frame(minWidth: 600, minHeight: 440)
-        .clipped()
+        .clipped().secondImageDropDestination(model, onDrop: clearInspectorFocus)
         .overlay(alignment: .bottomLeading) {
             // Only inline saves/uploads (which fail with an image already on
             // screen) land here; a load failure shows the full-canvas state
