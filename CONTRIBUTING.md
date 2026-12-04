@@ -293,7 +293,8 @@ covers names, collisions, and failures with a stand-in renderer, and
 production pixels.
 
 The Batch Resize window (`BatchResizeWindowController`, opened from Batch Resize in the
-menu bar; `open(sources:on:)` adds images, and while a batch runs they wait in the store's
+menu bar or from the Media Gallery's Batch Resize toolbar button and context menu;
+`open(sources:on:)` adds images, and while a batch runs they wait in the store's
 `queued` list for the next draft; added after a batch finishes, they start a new draft of
 their own) keeps one `BatchResizeStore` for the app session, so a
 finished batch is still shown when the window reopens. The store holds a `BatchSession`:
@@ -485,6 +486,13 @@ Media Gallery treats local availability and cloud links independently: a shared
 item with a local source belongs in both locations. Preserve package-based
 resolution when recording exports move or disappear, native table sorting,
 single-click selection, double-click opening, and deletion confirmations.
+Multi-select (#13) lives in `MediaGallerySelection` (Foundation-only, checked by
+`Tests/MediaGallerySelectionCheck.swift`): in the icon view a plain click selects one
+item, Command-click toggles, and Shift-click selects the visible range from the anchor;
+the list view's `Table` selects natively and opens rows through its primary action.
+Batch Resize sends the selected screenshots with a local file (`batchResizeSource`) in
+display order to `BatchResizeWindowController.open(sources:on:)`; videos and cloud-only
+items are skipped.
 Gallery and Settings use resizable native navigation columns.
 
 `ShortcutRecorderField` uses a native search-field bezel, focus ring, and inline
