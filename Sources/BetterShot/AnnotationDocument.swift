@@ -26,6 +26,10 @@ struct AnnotationDocument: Codable, Equatable {
     var shapes: [AnnoShape]
     var bindings: [ArrowBinding]
     var background: StoredBackground
+    /// The two-image layout (#9), present only while one is set, so other
+    /// documents encode exactly as before. Background presets and Default Look
+    /// share `StoredBackground`, so it lives here instead.
+    var comparison: StoredComparison?
 
     init(
         shapes: [AnnoShape],
@@ -50,6 +54,9 @@ struct AnnotationDocument: Codable, Equatable {
         // background survives.
         shapes = version >= 2 ? (try container.decodeIfPresent([AnnoShape].self, forKey: .shapes) ?? []) : []
         bindings = version >= 2 ? (try container.decodeIfPresent([ArrowBinding].self, forKey: .bindings) ?? []) : []
+        // An unreadable comparison (no image 2, say) is dropped on its own, so
+        // the annotations and background still open.
+        comparison = try? container.decodeIfPresent(StoredComparison.self, forKey: .comparison)
     }
 
     var backgroundSettings: AnnotationBackgroundSettings {

@@ -54,7 +54,11 @@ subtitles and teleprompter speech tracking need macOS 26.
   and fit or fill the screenshot inside it. Place it with the 9-point alignment grid, then
   nudge it anywhere on the canvas with Offset X and Offset Y. Add film grain to the background
   with the Noise slider. Put the screenshot in an iPhone, MacBook, or Terminal frame; on the
-  MacBook, add display padding and show the background inside the display.
+  MacBook, add display padding and show the background inside the display. Place a second
+  image beside the screenshot or below it on the same background: start Side by Side or
+  Stacked with your latest other capture, choose a file, pick a screenshot from the Media
+  Gallery, or drop an image on the editor. Then adjust the split and the gap, swap the two, or
+  replace or remove the second image; the layout and the second image are saved with your edit.
 - **Recording:** a display, window, or area, with system audio, microphone, camera, and a teleprompter.
 - **Video editor:** cuts, speed, zooms, captions, masks, camera layouts, cursor styles, and 3D shots.
   Export MP4 or MOV at 30 or 60 fps.

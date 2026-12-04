@@ -37,6 +37,13 @@ final class AnnotationEditorModel {
     var isPreviewDownscaled = false
     var imageSize: CGSize = .zero
 
+    // MARK: Two-image layout (#9)
+    /// The second image beside or below the screenshot, and how they are arranged.
+    /// Change it through the comparison commands, which load image 2 and record undo.
+    var comparison: EditorComparison?
+    /// Image 2's preview and size, and why the last choice failed.
+    var secondImagePreview = AnnotationSecondImagePreview()
+
     var selectedTool: AnnotationTool = .rectangle
     var selectedSwatch: AnnotationSwatch = .red
     var strokeWidth: CGFloat = 4
@@ -102,7 +109,7 @@ final class AnnotationEditorModel {
     private let minimumCropPixels: CGFloat = 24
 
     /// Longest-edge cap (in pixels) for the downscaled editing preview.
-    private let previewImageMaxPixelSize: CGFloat = 2880
+    let previewImageMaxPixelSize: CGFloat = 2880
 
     init() {
         engine.onNewEdit = { [weak self] in self?.recordShapeStep() }
@@ -192,6 +199,8 @@ final class AnnotationEditorModel {
         previewImage = makePreviewImage(from: renderSourceURL)
         previewCGImage = previewImage?.cgImage(forProposedRect: nil, context: nil, hints: nil)
 
+        loadComparison(document?.comparison)
+
         engine.viewport = AnnoViewport(imageFrame: .zero, imageSize: imageSize)
         engine.replaceDocument(
             shapes: document?.shapes ?? [],
@@ -238,17 +247,14 @@ final class AnnotationEditorModel {
         var shapes: [AnnoShape]
         var bindings: [ArrowBinding]
         var background: StoredBackground
+        var comparison: EditorComparison?
     }
 
     private var savedSnapshot: EditSnapshot?
 
     private func currentSnapshot() -> EditSnapshot {
-        EditSnapshot(
-            imageRevision: imageRevision,
-            shapes: shapes,
-            bindings: bindings,
-            background: StoredBackground(backgroundSettings)
-        )
+        EditSnapshot(imageRevision: imageRevision, shapes: shapes, bindings: bindings,
+                     background: StoredBackground(backgroundSettings), comparison: comparison)
     }
 
     /// Whether closing now would throw work away. The baseline is taken at the
@@ -797,7 +803,7 @@ extension AnnotationEditorModel {
 
     /// Image history must never point at a History display URL, because annotation commits can
     /// replace that file while this editor stays open.
-    private func stableImageSnapshotURL(for url: URL) -> URL? {
+    func stableImageSnapshotURL(for url: URL) -> URL? {
         if ownedImageURLs.contains(url) { return url }
 
         let destinationURL = ScreenshotFileNaming.scratchURL("ImageSnapshot", extension: url.pathExtension)

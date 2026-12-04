@@ -202,7 +202,8 @@ actor AnnotationProgressiveBlurPreviewWorker {
         shapes: [AnnoShape],
         settings: AnnotationBackgroundSettings,
         contentPixelWidth: CGFloat,
-        colorSpace: CGColorSpace
+        colorSpace: CGColorSpace,
+        comparison: AnnotationComparisonImage? = nil
     ) -> CGImage? {
         guard !Task.isCancelled else { return nil }
         let state = signposter.beginInterval("settleRender")
@@ -212,7 +213,8 @@ actor AnnotationProgressiveBlurPreviewWorker {
             shapes: shapes,
             settings: settings,
             contentPixelWidth: contentPixelWidth,
-            colorSpace: colorSpace
+            colorSpace: colorSpace,
+            comparison: comparison
         )
     }
 }
@@ -226,6 +228,8 @@ struct AnnotationSceneSettleKey: Equatable {
     let settings: AnnotationBackgroundSettings
     let contentPixelWidth: CGFloat
     let isEligible: Bool
+    /// Image 2's arrangement and preview (#9), when there is one.
+    var comparison: AnnotationSceneSettleComparison?
 }
 
 struct AnnotationSceneSettleResult {
@@ -244,7 +248,8 @@ nonisolated enum AnnotationScenePreviewRenderer {
         shapes: [AnnoShape],
         settings: AnnotationBackgroundSettings,
         contentPixelWidth: CGFloat,
-        colorSpace: CGColorSpace
+        colorSpace: CGColorSpace,
+        comparison: AnnotationComparisonImage? = nil
     ) throws -> CGImage {
         let scale = min(1, contentPixelWidth / CGFloat(source.width))
         let contentImage = scale < 1
@@ -254,7 +259,8 @@ nonisolated enum AnnotationScenePreviewRenderer {
         if let target = settings.fixedCanvasSize {
             let exportLayout = AnnotationBackgroundLayout.make(
                 contentSize: CGSize(width: source.width, height: source.height),
-                settings: settings
+                settings: settings,
+                comparison: comparison?.layoutInput
             )
             let canvasScale = min(1, contentPixelWidth / max(1, exportLayout.imageRect.width))
             previewSettings.fixedCanvasSize = AnnotationCanvasSize(
@@ -268,6 +274,7 @@ nonisolated enum AnnotationScenePreviewRenderer {
             contentImage: contentImage,
             settings: previewSettings,
             colorSpace: colorSpace,
+            comparison: comparison,
             foregroundOverlay: { context, layout, imageRect, imageClipPath in
                 AnnotationRenderer.drawAnnotations(
                     shapes,
