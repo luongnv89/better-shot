@@ -1,0 +1,4 @@
+Sources/BetterShot/BatchResizeSession.swift
+Sources/BetterShot/BatchResizeEngine.swift
+Sources/BetterShot/ScreenshotFileNaming.swift
+Sources/BetterShot/AnnotationCanvasSizePreset.swift
