@@ -105,6 +105,17 @@ if [[ "${BETTERSHOT_CHECK_BATCH_RESIZE:-0}" == "1" ]]; then
     batch_resize
     exit 0
 fi
+image_comparison() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/ImageComparisonIntegration.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/ImageComparisonIntegration"
+    BETTERSHOT_TESTING=1 "$out/ImageComparisonIntegration"
+}
+if [[ "${BETTERSHOT_CHECK_COMPARISON:-0}" == "1" ]]; then
+    image_comparison
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -131,3 +142,4 @@ background_noise
 device_frames
 device_frame_picker
 batch_resize
+image_comparison

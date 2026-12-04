@@ -13,6 +13,9 @@ nonisolated struct AnnotationBackgroundLayout {
     /// Screenshot pixels per canvas pixel. Always 1 for ratio canvases, which
     /// keep the screenshot at native size; fixed sizes resample by this factor.
     let contentScale: CGFloat
+    /// The two photo cards of a two-image layout (#9); `cardRect` then holds
+    /// both. `imageRect` stays the screenshot's, wherever its slot is.
+    var comparison: AnnotationComparisonSlots?
 
     static func make(contentSize: CGSize, settings: AnnotationBackgroundSettings) -> AnnotationBackgroundLayout {
         guard contentSize.width > 0, contentSize.height > 0 else {
@@ -48,14 +51,38 @@ nonisolated struct AnnotationBackgroundLayout {
         contentSize: CGSize,
         settings: AnnotationBackgroundSettings
     ) -> AnnotationBackgroundLayout {
-        let alignment = settings.effectiveCanvasAlignment
-        let shortestEdge = min(contentSize.width, contentSize.height)
         let borderThickness = settings.border.pixelThickness(for: contentSize)
         let frameInsets = settings.deviceFrameMetrics(for: contentSize)?.insets.wholePixels
         let cardSize = frameInsets?.frameRect(around: CGRect(origin: .zero, size: contentSize)).size ?? CGSize(
             width: contentSize.width + borderThickness * 2,
             height: contentSize.height + borderThickness * 2
         )
+        let placed = placeRatioCard(
+            cardSize: cardSize,
+            paddingBasis: min(contentSize.width, contentSize.height),
+            settings: settings
+        )
+        let imageRect = frameInsets?.screenRect(in: placed.cardRect, size: contentSize)
+            ?? placed.cardRect.insetBy(dx: borderThickness, dy: borderThickness)
+
+        return AnnotationBackgroundLayout(
+            canvasSize: placed.canvasSize,
+            cardRect: placed.cardRect,
+            imageRect: imageRect,
+            padding: placed.padding,
+            contentScale: 1
+        )
+    }
+
+    /// Grows the canvas to the chosen ratio around a card of `cardSize` and
+    /// places the card by alignment and offset. Padding is a fraction of
+    /// `paddingBasis`, the content's shortest edge.
+    static func placeRatioCard(
+        cardSize: CGSize,
+        paddingBasis shortestEdge: CGFloat,
+        settings: AnnotationBackgroundSettings
+    ) -> AnnotationCardPlacement {
+        let alignment = settings.effectiveCanvasAlignment
         let normalizedPadding: CGFloat
         if settings.usesCanvasLayout {
             normalizedPadding = settings.padding
@@ -94,16 +121,7 @@ nonisolated struct AnnotationBackgroundLayout {
         )
         let cardRect = CGRect(origin: offsetOrigin(origin, offset: settings.effectiveImageOffset,
                                                    canvasSize: canvasSize, cardSize: cardSize), size: cardSize)
-        let imageRect = frameInsets?.screenRect(in: cardRect, size: contentSize)
-            ?? cardRect.insetBy(dx: borderThickness, dy: borderThickness)
-
-        return AnnotationBackgroundLayout(
-            canvasSize: canvasSize,
-            cardRect: cardRect,
-            imageRect: imageRect,
-            padding: padding,
-            contentScale: 1
-        )
+        return AnnotationCardPlacement(canvasSize: canvasSize, cardRect: cardRect, padding: padding, scale: 1)
     }
 
     /// Moves an aligned card origin by the image offset: on each axis -1 reaches
@@ -173,7 +191,8 @@ nonisolated struct AnnotationBackgroundLayout {
             canvasFrame: frame,
             cardFrame: cardFrame,
             imageFrame: imageFrame,
-            scale: scale
+            scale: scale,
+            comparison: comparison?.scaled(by: scale, origin: frame.origin)
         )
     }
 
@@ -226,4 +245,33 @@ struct AnnotationBackgroundDisplayLayout {
     let cardFrame: CGRect
     let imageFrame: CGRect
     let scale: CGFloat
+    var comparison: AnnotationComparisonSlots?
+}
+
+/// A card placed on its canvas: the canvas, the card's rect, the padding
+/// used, and the card's scale (1 on ratio canvases).
+nonisolated struct AnnotationCardPlacement {
+    let canvasSize: CGSize
+    let cardRect: CGRect
+    let padding: CGFloat
+    let scale: CGFloat
+}
+
+/// Where a two-image layout (#9) puts each photo: its card (the image plus
+/// any border ring) and the image inside it.
+nonisolated struct AnnotationComparisonSlots: Equatable {
+    var primaryCard: CGRect
+    var primaryImage: CGRect
+    var secondaryCard: CGRect
+    var secondaryImage: CGRect
+
+    /// Maps every rect by `scale`, then moves it to `origin`.
+    func scaled(by scale: CGFloat, origin: CGPoint) -> AnnotationComparisonSlots {
+        func map(_ rect: CGRect) -> CGRect {
+            CGRect(x: origin.x + rect.minX * scale, y: origin.y + rect.minY * scale,
+                   width: rect.width * scale, height: rect.height * scale)
+        }
+        return AnnotationComparisonSlots(primaryCard: map(primaryCard), primaryImage: map(primaryImage),
+                                         secondaryCard: map(secondaryCard), secondaryImage: map(secondaryImage))
+    }
 }

@@ -8,8 +8,8 @@ import CoreGraphics
 /// The order of the image editor's undo steps. Shape edits and image changes
 /// keep their own stacks (`AnnoEditor` and the image snapshots); this journal
 /// records which kind of step came next, so undo and redo walk every kind in
-/// the order the user made them. Image offset, background noise and device
-/// frame steps carry their own values.
+/// the order the user made them. Image offset, background noise, device
+/// frame and two-image layout steps carry their own values.
 nonisolated struct AnnotationEditorHistory {
     enum Step: Equatable {
         case shapes
@@ -20,11 +20,14 @@ nonisolated struct AnnotationEditorHistory {
         case backgroundNoise(CGFloat)
         /// Restores this device frame and its display options.
         case deviceFrame(AnnotationDeviceFrameSelection)
+        /// Restores this two-image layout (#9), or none.
+        case comparison(EditorComparison?)
 
         /// True when both steps restore the same background value, whatever it is.
         func isSameValue(as other: Step) -> Bool {
             switch (self, other) {
-            case (.imageOffset, .imageOffset), (.backgroundNoise, .backgroundNoise), (.deviceFrame, .deviceFrame): true
+            case (.imageOffset, .imageOffset), (.backgroundNoise, .backgroundNoise), (.deviceFrame, .deviceFrame),
+                 (.comparison, .comparison): true
             default: false
             }
         }
@@ -50,6 +53,15 @@ nonisolated struct AnnotationEditorHistory {
     /// The step that redoes (or, from `pushUndo`, undoes) what was just reverted.
     mutating func pushRedo(_ step: Step) { redoSteps.append(step) }
     mutating func pushUndo(_ step: Step) { undoSteps.append(step) }
+
+    /// Rewrites every recorded step, undo and redo alike, including the one a
+    /// drag is holding. The editor uses it when a commit replaces a file that
+    /// older steps still name.
+    mutating func replaceSteps(_ transform: (Step) -> Step) {
+        undoSteps = undoSteps.map(transform)
+        redoSteps = redoSteps.map(transform)
+        stepBeforeDrag = stepBeforeDrag.map(transform)
+    }
 
     mutating func reset() {
         undoSteps.removeAll()

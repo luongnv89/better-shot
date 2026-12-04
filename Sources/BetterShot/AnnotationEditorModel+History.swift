@@ -55,6 +55,12 @@ extension AnnotationEditorModel {
             editHistory.pushRedo(.deviceFrame(backgroundSettings.deviceFrameSelection))
             backgroundSettings.deviceFrameSelection = selection
             return true
+        case .comparison(let value):
+            // A step whose image 2 can no longer be read is dropped, like a lost shape step.
+            let current = comparison
+            guard installComparison(value) else { return false }
+            editHistory.pushRedo(.comparison(current))
+            return true
         }
         editHistory.pushRedo(step)
         return true
@@ -85,6 +91,11 @@ extension AnnotationEditorModel {
         case .deviceFrame(let selection):
             editHistory.pushUndo(.deviceFrame(backgroundSettings.deviceFrameSelection))
             backgroundSettings.deviceFrameSelection = selection
+            return true
+        case .comparison(let value):
+            let current = comparison
+            guard installComparison(value) else { return false }
+            editHistory.pushUndo(.comparison(current))
             return true
         }
         editHistory.pushUndo(step)

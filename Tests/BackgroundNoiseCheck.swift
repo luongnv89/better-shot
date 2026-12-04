@@ -329,6 +329,8 @@ struct NoiseHistorySimulation {
             noise = previous
         case .deviceFrame:
             preconditionFailure("no frame steps here")
+        case .comparison:
+            preconditionFailure("no comparison steps here")
         }
         undone.append(last)
     }
@@ -350,6 +352,8 @@ struct NoiseHistorySimulation {
             noise = value
         case .deviceFrame:
             preconditionFailure("no frame steps here")
+        case .comparison:
+            preconditionFailure("no comparison steps here")
         }
         made.append(next)
     }

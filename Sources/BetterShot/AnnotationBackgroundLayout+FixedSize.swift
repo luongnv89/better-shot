@@ -26,15 +26,33 @@ extension AnnotationBackgroundLayout {
         target: AnnotationCanvasSize,
         settings: AnnotationBackgroundSettings
     ) -> AnnotationBackgroundLayout {
-        let canvasSize = target.cgSize
-        let alignment = settings.effectiveCanvasAlignment
         let borderThickness = settings.screenshotBorderThickness(for: contentSize)
         let frameInsets = settings.deviceFrameMetrics(for: contentSize)?.insets
         let cardSize = frameInsets?.frameRect(around: CGRect(origin: .zero, size: contentSize)).size ?? CGSize(
             width: contentSize.width + borderThickness * 2,
             height: contentSize.height + borderThickness * 2
         )
+        let placed = placeFixedCard(cardSize: cardSize, target: target, settings: settings)
+        let scaledBorder = borderThickness * placed.scale
+        return AnnotationBackgroundLayout(
+            canvasSize: target.cgSize,
+            cardRect: placed.cardRect,
+            imageRect: frameInsets?.scaled(by: placed.scale).screenRect(in: placed.cardRect)
+                ?? placed.cardRect.insetBy(dx: scaledBorder, dy: scaledBorder),
+            padding: placed.padding,
+            contentScale: placed.scale
+        )
+    }
 
+    /// Scales a card of `cardSize` into the exact canvas, Fit or Fill, and
+    /// places it by alignment and offset.
+    nonisolated static func placeFixedCard(
+        cardSize: CGSize,
+        target: AnnotationCanvasSize,
+        settings: AnnotationBackgroundSettings
+    ) -> AnnotationCardPlacement {
+        let canvasSize = target.cgSize
+        let alignment = settings.effectiveCanvasAlignment
         let padding: CGFloat
         let availableRect: CGRect
         switch target.scaling {
@@ -67,15 +85,7 @@ extension AnnotationBackgroundLayout {
         let cardRect = CGRect(origin: offsetOrigin(origin, offset: settings.effectiveImageOffset,
                                                    canvasSize: canvasSize, cardSize: scaledCardSize),
                               size: scaledCardSize)
-        let scaledBorder = borderThickness * scale
-        return AnnotationBackgroundLayout(
-            canvasSize: canvasSize,
-            cardRect: cardRect,
-            imageRect: frameInsets?.scaled(by: scale).screenRect(in: cardRect)
-                ?? cardRect.insetBy(dx: scaledBorder, dy: scaledBorder),
-            padding: padding,
-            contentScale: scale
-        )
+        return AnnotationCardPlacement(canvasSize: canvasSize, cardRect: cardRect, padding: padding, scale: scale)
     }
 
     /// The canvas minus padding on every edge the alignment does not stick to.

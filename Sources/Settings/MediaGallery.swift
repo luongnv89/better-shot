@@ -94,8 +94,12 @@ struct MediaGalleryItem: Identifiable {
         if kind == .recording {
             return [RecordingSession.sessionDirectory(containing: url) ?? url]
         }
+        // Only History keeps a second image (#9); never reach for one beside an outside file.
+        let isHistoryFile = url.standardizedFileURL.path
+            .hasPrefix(ScreenshotHistoryStore.historyDirectory.standardizedFileURL.path)
         return [url, ScreenshotHistoryStore.editDocumentURL(for: url),
                 ScreenshotHistoryStore.baseImageURL(for: url), CaptureOrchestrator.baseImageURL(for: url)]
+            + (isHistoryFile ? [ScreenshotHistoryStore.secondImageURL(for: url)] : [])
     }
 
     static func filtered(_ items: [Self], kind: CaptureKind?, cloud: Bool, search: String) -> [Self] {
