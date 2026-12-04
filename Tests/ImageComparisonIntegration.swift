@@ -31,6 +31,10 @@ struct ImageComparisonIntegration {
         try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
 
         let fixtures = try Fixtures(directory: directory)
+        // First, while History holds only what these checks import.
+        try checkPrefillWithoutCandidateInstallsNothing(fixtures)
+        try checkPrefillFromRecentCapture(fixtures)
+        try checkDropStagesScratchCopy(fixtures)
         try checkExport(fixtures)
         let agreement = try checkPreviewsMatchExport(fixtures)
         try checkCacheKey(fixtures)
@@ -42,10 +46,11 @@ struct ImageComparisonIntegration {
         try checkFirstSaveFromOutsideHistory(fixtures)
         try checkUndo(fixtures)
         try snapshotControls()
+        try snapshotGalleryPicker(fixtures)
         print("PASS image comparison: both orientations and swap place both images pixel-exact, split and gap, "
               + "previews match the export (\(agreement)), cache key, frames and Fill give way, image 2 written "
               + "only at commit and cleaned up, reopen and legacy sidecars, \(effects), EXIF orientation, "
-              + "first save from outside History, ordered undo")
+              + "first save from outside History, ordered undo, pre-fill from recent captures, gallery and drop")
     }
 
     // MARK: - Fixtures
@@ -797,7 +802,7 @@ extension ImageComparisonIntegration {
                                                              errorMessage: state.error)
                         .padding(12)
                     let url = snapshots.appendingPathComponent("inspector-\(state.name)-\(scheme)-\(Int(width)).png")
-                    try snapshot(view, scheme: scheme, width: width, height: 240, to: url)
+                    try snapshot(view, scheme: scheme, width: width, height: 300, to: url)
                 }
             }
         }

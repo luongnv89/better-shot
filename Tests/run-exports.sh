@@ -108,7 +108,7 @@ fi
 image_comparison() {
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/ImageComparisonIntegration.swift \
-        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        Tests/ImageComparisonSourcesIntegration.swift "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
         -o "$out/ImageComparisonIntegration"
     BETTERSHOT_TESTING=1 "$out/ImageComparisonIntegration"
 }
