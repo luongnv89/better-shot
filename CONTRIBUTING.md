@@ -429,7 +429,9 @@ step and a slider drag is one step. Image 2 sources (#10) all stage through
 `AnnotationEditorModel+Comparison.swift`: Choose Image… and gallery picks read the file in
 place; a drop on the section or the editor canvas (`secondImageDropDestination`, ignored while
 cropping) takes the first image file and stages a private copy (`stableImageSnapshotURL`,
-removed on load or close), so a temporary or moved file still saves. Side by Side and Stacked
+removed on load or close), so a temporary or moved file still saves. A drop that cannot be read
+names the file in the section and in the canvas's inline error bar (`canvasErrorMessage`) and is
+announced to VoiceOver, because the section may be closed or the inspector hidden. Side by Side and Stacked
 call `startComparison`, which pre-fills image 2 from the newest screenshot in
 `HistoryStore.records` other than the open capture (its display, base, raw, beautified, and
 edited files and each one's `.second.png` companion are excluded, and the file must exist) in one

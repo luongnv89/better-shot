@@ -12,6 +12,9 @@ struct AnnotationSecondImagePreview {
     var image: NSImage?
     var size: CGSize = .zero
     var error: String?
+    /// The error came from a drop, which can land on the canvas while the
+    /// section is closed or the inspector hidden, so the canvas shows it too.
+    var errorIsFromDrop = false
 }
 
 /// Two-image layouts (#9). Image 2 is chosen into the editor as a staged
@@ -30,7 +33,15 @@ extension AnnotationEditorModel {
 
     var secondImageError: String? {
         get { secondImagePreview.error }
-        set { secondImagePreview.error = newValue }
+        set {
+            secondImagePreview.error = newValue
+            secondImagePreview.errorIsFromDrop = false
+        }
+    }
+
+    /// The canvas's inline error: a failed save or export, else a failed drop.
+    var canvasErrorMessage: String? {
+        errorMessage ?? (secondImagePreview.errorIsFromDrop ? secondImageError : nil)
     }
 
     /// The file image 2 is read from: the picked file until a save, then its
@@ -88,12 +99,19 @@ extension AnnotationEditorModel {
     @discardableResult
     func dropSecondImage(_ urls: [URL]) -> Bool {
         guard !isCropping, let url = ComparisonImageSources.imageFileURLs(urls).first else { return false }
+        let name = url.lastPathComponent
         // Decode the dropped file itself first, so a failure names it rather than the copy.
-        guard AnnotationSecondImageDecoder.size(at: url) != nil, let copy = stableImageSnapshotURL(for: url) else {
-            secondImageError = Self.unreadableSecondImageMessage(url.lastPathComponent)
-            return false
+        if AnnotationSecondImageDecoder.size(at: url) != nil, let copy = stableImageSnapshotURL(for: url),
+           stageSecondImage(at: copy, named: name, orientation: .sideBySide) {
+            return true
         }
-        return stageSecondImage(at: copy, named: url.lastPathComponent, orientation: .sideBySide)
+        let message = Self.unreadableSecondImageMessage(name)
+        secondImageError = message
+        secondImagePreview.errorIsFromDrop = true
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [
+            .announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
+        return false
     }
 
     /// The newest screenshot in History, other than the open capture, whose

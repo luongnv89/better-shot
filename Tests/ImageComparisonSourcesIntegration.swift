@@ -127,11 +127,15 @@ extension ImageComparisonIntegration {
         model.markSaved()
 
         precondition(!model.dropSecondImage([notes, URL(string: "https://example.com/a.png")!])
-                     && model.comparison == nil && model.secondImageError == nil && !model.canUndo,
-                     "a drop without an image file changes nothing")
+                     && model.comparison == nil && model.secondImageError == nil && !model.canUndo
+                     && model.canvasErrorMessage == nil, "a drop without an image file changes nothing")
         precondition(!model.dropSecondImage([broken]) && model.comparison == nil
-                     && model.secondImageError == "Unable to open broken ✓.png. Choose another image.",
-                     "an unreadable drop changes nothing and names the dropped file")
+                     && model.secondImageError == "Unable to open broken ✓.png. Choose another image."
+                     && model.canvasErrorMessage == model.secondImageError && model.errorMessage == nil,
+                     "an unreadable drop changes nothing and names the dropped file on the canvas too")
+        model.chooseSecondImage(at: broken)
+        precondition(model.secondImageError != nil && model.canvasErrorMessage == nil,
+                     "a failed Choose Image after a failed drop says why in the section only")
         model.beginCropping()
         precondition(!model.dropSecondImage([dropped]) && model.comparison == nil, "a drop while cropping is ignored")
         model.cancelCrop()
@@ -140,7 +144,8 @@ extension ImageComparisonIntegration {
         guard let staged = model.secondImageURL, staged.path != dropped.path else {
             preconditionFailure("the editor reads a private copy of a dropped file")
         }
-        precondition(model.secondImageError == nil && model.comparison?.geometry == ComparisonGeometry()
+        precondition(model.secondImageError == nil && model.canvasErrorMessage == nil
+                     && model.comparison?.geometry == ComparisonGeometry()
                      && model.secondImageSize == size, "a drop starts side by side and clears the error")
         model.undo()
         precondition(model.comparison == nil && !model.hasUnsavedChanges, "a drop is one undo step")

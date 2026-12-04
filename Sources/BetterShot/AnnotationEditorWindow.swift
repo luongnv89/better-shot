@@ -489,10 +489,10 @@ struct AnnotationEditorWindow: View {
         .frame(minWidth: 600, minHeight: 440)
         .clipped().secondImageDropDestination(model, onDrop: clearInspectorFocus)
         .overlay(alignment: .bottomLeading) {
-            // Only inline saves/uploads (which fail with an image already on
-            // screen) land here; a load failure shows the full-canvas state
-            // above instead of stacking a second copy of the same message.
-            if let errorMessage = model.errorMessage, model.previewImage != nil {
+            // Inline save/upload failures and failed image 2 drops (an image is
+            // already on screen) land here; a load failure shows the full-canvas
+            // state above instead of stacking a second copy of the same message.
+            if let errorMessage = model.canvasErrorMessage, model.previewImage != nil {
                 Text(errorMessage)
                     .font(.footnote)
                     .foregroundStyle(.red)
