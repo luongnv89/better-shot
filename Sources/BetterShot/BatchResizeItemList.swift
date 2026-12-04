@@ -60,6 +60,7 @@ struct BatchResizeItemList: View {
                                 preview: store.previews[result.item.id],
                                 previewFailure: store.previewFailures[result.item.id],
                                 isEditing: store.isEditing,
+                                canRetry: store.canRetry,
                                 onOpen: { store.openSlideshow(at: result.item.id) },
                                 onRemove: { store.remove(result.item.id) },
                                 onRetry: { store.retry(result.item.id) }
@@ -134,6 +135,8 @@ private struct BatchResizeRow: View {
     let preview: BatchResizePreview?
     let previewFailure: String?
     let isEditing: Bool
+    /// False while a batch runs, when Retry would do nothing.
+    let canRetry: Bool
     let onOpen: () -> Void
     let onRemove: () -> Void
     let onRetry: () -> Void
@@ -226,7 +229,7 @@ private struct BatchResizeRow: View {
                 .buttonStyle(EditorButtonStyle(horizontalPadding: 8, bordered: true))
                 .help("Show in Finder")
                 .accessibilityLabel("Reveal \(url.lastPathComponent) in Finder")
-        } else if result.status.isRetryable {
+        } else if canRetry && result.status.isRetryable {
             Button("Retry", action: onRetry)
                 .buttonStyle(EditorButtonStyle(horizontalPadding: 8, bordered: true))
                 .accessibilityLabel("Retry \(name)")

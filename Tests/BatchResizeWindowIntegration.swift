@@ -238,6 +238,33 @@ struct BatchResizeWindowIntegration {
 
     // MARK: - Transfer cards
 
+    /// A row that fails mid-run offers no Retry until the batch finishes.
+    @MainActor static func checkNoRetryWhileRunning(_ fixtures: Fixtures, root: URL) async throws {
+        let probe = EngineProbe()
+        let store = BatchResizeStore(runner: probe.runner)
+        store.add([fixtures.broken, fixtures.landscape])
+        store.outputFolder = root.appendingPathComponent("retry-running", isDirectory: true)
+        let gate = DispatchSemaphore(value: 0)
+        let reachedSecond = AsyncSignal()
+        probe.beforeImage = { index in
+            guard index == 2 else { return }
+            reachedSecond.signal()
+            gate.wait()
+        }
+        let task = store.start()
+        await reachedSecond.wait()
+        let failedID = store.session.results[0].item.id
+        guard case .failed = store.session.results[0].status else {
+            preconditionFailure("the unreadable image fails mid-run, got \(store.session.results[0].status)")
+        }
+        precondition(store.isRunning && !store.canRetry && store.retry(failedID) == nil && store.retry() == nil,
+                     "Retry is unavailable while the batch runs")
+        gate.signal()
+        await task?.value
+        probe.beforeImage = nil
+        precondition(store.canRetry && store.session.results[0].status.isRetryable, "Retry returns once it finishes")
+    }
+
     /// AC4: a one-image batch reveals the written copy itself, not the folder;
     /// a batch where every image fails says so and offers Retry.
     @MainActor static func checkTransferCards(_ fixtures: Fixtures, root: URL) async throws {
@@ -254,6 +281,8 @@ struct BatchResizeWindowIntegration {
                      + "got \(String(describing: single.transferStatus))")
 
         let broken = BatchResizeStore(runner: EngineProbe().runner)
+        try await checkNoRetryWhileRunning(fixtures, root: root)
+
         broken.add([fixtures.broken])
         broken.outputFolder = root.appendingPathComponent("all-failed", isDirectory: true)
         await broken.start()?.value
@@ -337,7 +366,8 @@ extension BatchResizeWindowIntegration {
         let extra = root.appendingPathComponent("extra.png")
         try write(makeImage(width: 400, height: 300), to: extra, type: .png)
         controller.open(sources: [extra, extra, fixtures.landscape])
-        precondition(store.queued.queued == [extra, fixtures.landscape], "images opened during a run are queued once")
+        precondition(store.queued.queued == [extra],
+                     "images opened during a run are queued once, skipping those already in the batch")
         precondition(writtenName(store.session.results[0].status) == "landscape-1280x800.png"
                      && store.session.results[1].status == .working, "the first image shows Saved during the run")
         // A running batch refuses Start, Remove, and a new folder.

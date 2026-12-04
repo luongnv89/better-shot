@@ -150,6 +150,11 @@ enum BatchResizeSessionCheck {
         queue.queue([alpha, beta])
         queue.queue([beta, URL(fileURLWithPath: "/tmp/BatchResizeSessionCheck/in/./a.png"), gamma])
         precondition(queue.queued == [alpha, beta, gamma], "queued sources are deduplicated: \(queue.queued)")
+        var during = BatchSources()
+        let delta = source("d.png")
+        let listedAlpha = URL(fileURLWithPath: "/tmp/BatchResizeSessionCheck/in/./a.png")
+        during.queue([alpha, delta, delta], excluding: [listedAlpha])
+        precondition(during.queued == [delta], "sources already in the running batch are not queued: \(during.queued)")
 
         guard var run = BatchDraft(outputFolder: folder, sources: [alpha]).start() else { preconditionFailure() }
         run.record(.written(folder.appendingPathComponent("a.png")), forItemAt: 0)

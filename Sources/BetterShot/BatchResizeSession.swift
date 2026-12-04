@@ -227,9 +227,11 @@ nonisolated enum BatchSession: Sendable {
 nonisolated struct BatchSources: Equatable, Sendable {
     private(set) var queued: [URL] = []
 
-    mutating func queue(_ sources: [URL]) {
-        var listed = Set(queued.map(Self.key))
-        queued += sources.filter { listed.insert(Self.key($0)).inserted }
+    /// Queues each source once, skipping any in `listed` (the running batch's
+    /// images), so the queue counts exactly what the next draft adds.
+    mutating func queue(_ sources: [URL], excluding listed: [URL] = []) {
+        var seen = Set((queued + listed).map(Self.key))
+        queued += sources.filter { seen.insert(Self.key($0)).inserted }
     }
 
     mutating func take() -> [URL] {

@@ -147,8 +147,8 @@ final class BatchResizeStore {
         case .editing(var draft):
             draft.add(sources)
             session = .editing(draft)
-        case .running:
-            queued.queue(sources)
+        case .running(let run):
+            queued.queue(sources, excluding: run.results.map(\.item.source))
         case .finished(let outcome):
             session = .editing(BatchDraft(outputFolder: outcome.outputFolder, sources: queued.take() + sources))
             transferStatus = nil
@@ -205,7 +205,7 @@ final class BatchResizeStore {
     /// Runs every failed and cancelled image again, or only `id`.
     @discardableResult
     func retry(_ id: BatchItemID? = nil) -> Task<Void, Never>? {
-        guard case .finished(let outcome) = session, let look = runLook else { return nil }
+        guard canRetry, case .finished(let outcome) = session, let look = runLook else { return nil }
         let items = outcome.retryItems.filter { id == nil || $0.item.id == id }
         guard let run = outcome.retry(items) else { return nil }
         return launch(run, target: look.target, settings: look.settings)
@@ -339,5 +339,12 @@ final class BatchResizeStore {
         var isCancelled: Bool {
             lock.withLock { cancelled }
         }
+    }
+}
+
+extension BatchResizeStore {
+    /// Retry runs once a batch has finished; an image that fails mid-run waits for the end.
+    var canRetry: Bool {
+        if case .finished = session { runLook != nil } else { false }
     }
 }
