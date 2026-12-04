@@ -12,6 +12,9 @@ struct AnnotationSecondImagePreview {
     var image: NSImage?
     var size: CGSize = .zero
     var error: String?
+    /// The error came from a drop, which can land on the canvas while the
+    /// section is closed or the inspector hidden, so the canvas shows it too.
+    var errorIsFromDrop = false
 }
 
 /// Two-image layouts (#9). Image 2 is chosen into the editor as a staged
@@ -30,7 +33,15 @@ extension AnnotationEditorModel {
 
     var secondImageError: String? {
         get { secondImagePreview.error }
-        set { secondImagePreview.error = newValue }
+        set {
+            secondImagePreview.error = newValue
+            secondImagePreview.errorIsFromDrop = false
+        }
+    }
+
+    /// The canvas's inline error: a failed save or export, else a failed drop.
+    var canvasErrorMessage: String? {
+        errorMessage ?? (secondImagePreview.errorIsFromDrop ? secondImageError : nil)
     }
 
     /// The file image 2 is read from: the picked file until a save, then its
@@ -65,18 +76,66 @@ extension AnnotationEditorModel {
 
     // MARK: - Commands
 
-    /// Puts `url` beside the screenshot, side by side unless a layout is already
-    /// set, or replaces the current image 2. Nothing is written to disk.
-    func chooseSecondImage(at url: URL) {
-        let previous = comparison
-        let staged = EditorComparison(geometry: comparison?.geometry ?? ComparisonGeometry(),
-                                      secondImage: .staged(StagedSecondImage(pickedURL: url)))
-        guard installComparison(staged) else {
-            secondImageError = "Unable to open \(url.lastPathComponent). Choose another image."
-            return
+    /// Puts `url` beside the screenshot in `orientation` unless a layout is
+    /// already set, or replaces the current image 2. Nothing is written to disk.
+    func chooseSecondImage(at url: URL, orientation: ComparisonOrientation = .sideBySide) {
+        stageSecondImage(at: url, named: url.lastPathComponent, orientation: orientation)
+    }
+
+    /// Side by Side or Stacked in the empty Second Image section: starts the
+    /// layout with the newest other capture as image 2, in one undo step. With
+    /// no such capture nothing changes and it returns false, so the section can
+    /// offer the file picker instead.
+    @discardableResult
+    func startComparison(_ orientation: ComparisonOrientation) -> Bool {
+        guard comparison == nil, !isCropping,
+              let recent = recentSecondImageChoice else { return false }
+        return stageSecondImage(at: recent.url, named: recent.url.lastPathComponent, orientation: orientation)
+    }
+
+    /// A drop on the editor: the first image file becomes image 2 or replaces
+    /// it. The editor reads a private copy, because a dragged file can be a
+    /// temporary one or move before Save. Ignored while cropping.
+    @discardableResult
+    func dropSecondImage(_ urls: [URL]) -> Bool {
+        guard !isCropping, let url = ComparisonImageSources.imageFileURLs(urls).first else { return false }
+        let name = url.lastPathComponent
+        // Decode the dropped file itself first, so a failure names it rather than the copy.
+        if AnnotationSecondImageDecoder.size(at: url) != nil, let copy = stableImageSnapshotURL(for: url),
+           stageSecondImage(at: copy, named: name, orientation: .sideBySide) {
+            return true
         }
-        secondImageError = nil
-        recordComparisonChange(from: previous)
+        let message = Self.unreadableSecondImageMessage(name)
+        secondImageError = message
+        secondImagePreview.errorIsFromDrop = true
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [
+            .announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
+        return false
+    }
+
+    /// The newest screenshot in History, other than the open capture, whose
+    /// file still exists. With the open screenshot, the two most recent captures.
+    var recentSecondImageChoice: ComparisonImageSources.Candidate? {
+        let history = HistoryStore.shared
+        let candidates = history.records.map { record in
+            ComparisonImageSources.Candidate(title: record.displayName, url: history.displayURLForRecord(record),
+                                             isScreenshot: record.kind == .screenshot)
+        }
+        return ComparisonImageSources.choices(candidates, excluding: openCaptureExcludedPaths,
+                                              fileExists: Self.fileExists).first
+    }
+
+    /// The Media Gallery's screenshots, newest first, without the open capture.
+    func secondImageGalleryChoices() -> [ComparisonImageSources.Candidate] {
+        let items = MediaGalleryItem.collect(history: HistoryStore.shared, edits: ScreenshotHistoryStore.shared.items,
+                                             projects: [])
+        let candidates = items.map { item in
+            ComparisonImageSources.Candidate(title: item.title, url: item.previewURL,
+                                             isScreenshot: item.kind == .screenshot)
+        }
+        return ComparisonImageSources.choices(candidates, excluding: openCaptureExcludedPaths,
+                                              fileExists: Self.fileExists)
     }
 
     func removeSecondImage() {
@@ -160,6 +219,45 @@ extension AnnotationEditorModel {
     }
 
     // MARK: - Internals
+
+    /// Stages `url` as image 2 in one undo step. When it cannot be read, nothing
+    /// changes and the message beside the action names `name`.
+    @discardableResult
+    private func stageSecondImage(at url: URL, named name: String, orientation: ComparisonOrientation) -> Bool {
+        let previous = comparison
+        let staged = EditorComparison(geometry: comparison?.geometry ?? ComparisonGeometry(orientation: orientation),
+                                      secondImage: .staged(StagedSecondImage(pickedURL: url)))
+        guard installComparison(staged) else {
+            secondImageError = Self.unreadableSecondImageMessage(name)
+            return false
+        }
+        secondImageError = nil
+        recordComparisonChange(from: previous)
+        return true
+    }
+
+    private static func unreadableSecondImageMessage(_ name: String) -> String {
+        "Unable to open \(name). Choose another image."
+    }
+
+    private static func fileExists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// The open capture's display and base files and, for a History capture,
+    /// its raw, beautified and edited files.
+    private var openCaptureExcludedPaths: Set<String> {
+        var files = [sourceURL, baseImageURL].compactMap { $0 }
+        if let sourceURL {
+            files.append(ScreenshotHistoryStore.baseImageURL(for: sourceURL))
+            let history = HistoryStore.shared
+            if let record = history.record(matching: sourceURL) {
+                files += [history.urlForRecord(record), history.displayURLForRecord(record)]
+                    + [record.beautifiedPath].compactMap { $0 }.map { URL(fileURLWithPath: $0) }
+            }
+        }
+        return ComparisonImageSources.excludedPaths(for: files)
+    }
 
     /// Sets the comparison and, when image 2 changes, loads its preview and size.
     /// Returns false and changes nothing when image 2 cannot be read.

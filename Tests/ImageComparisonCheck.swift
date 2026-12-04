@@ -47,8 +47,9 @@ enum ImageComparisonCheck {
         let unchanged = checkNoComparisonIsUnchanged(&generator)
         let placed = checkWholePixelsInsideCanvas(&generator)
         checkHistory()
+        checkImageSources()
         print("image comparison: clamping, sidecar rules, \(placed) comparison layouts on whole pixels, "
-              + "\(unchanged) layouts unchanged without a comparison, undo steps")
+              + "\(unchanged) layouts unchanged without a comparison, undo steps, image 2 sources")
     }
 
     // MARK: - Geometry
@@ -449,5 +450,39 @@ extension ImageComparisonCheck {
         }
         precondition(history.undoSteps == [.comparison(nil), .comparison(EditorComparison(secondImage: copy))],
                      "a commit can repoint older steps at a private copy")
+    }
+
+    // MARK: - Image 2 sources (#10)
+
+    /// Drops keep only image files; the newest-first choices skip the open
+    /// capture and its companion, recordings, missing files and repeats.
+    static func checkImageSources() {
+        let folder = URL(fileURLWithPath: "/tmp/shots", isDirectory: true)
+        let png = folder.appendingPathComponent("a.png")
+        let upper = folder.appendingPathComponent("B.JPG")
+        let heic = folder.appendingPathComponent("photo ✓ \"one\".heic")
+        let dropped = [png, folder.appendingPathComponent("notes.txt"), folder, upper,
+                       URL(string: "https://example.com/c.png")!, heic]
+        precondition(ComparisonImageSources.imageFileURLs(dropped) == [png, upper, heic],
+                     "a drop keeps image files in order and drops text, folders and web links")
+        precondition(ComparisonImageSources.imageFileURLs([folder.appendingPathComponent("notes.txt")]).isEmpty,
+                     "a drop without an image offers nothing")
+
+        let excluded = ComparisonImageSources.excludedPaths(for: [URL(fileURLWithPath: "/tmp/shots/../shots/open.png")])
+        precondition(excluded == ["/tmp/shots/open.png", "/tmp/shots/open.png.second.png"],
+                     "the open capture and its companion are excluded, paths standardized")
+
+        func shot(_ name: String, screenshot: Bool = true) -> ComparisonImageSources.Candidate {
+            ComparisonImageSources.Candidate(title: name, url: folder.appendingPathComponent(name),
+                                             isScreenshot: screenshot)
+        }
+        let missing = folder.appendingPathComponent("gone.png")
+        let newestFirst = [shot("open.png"), shot("open.png.second.png"), shot("clip.mov", screenshot: false),
+                           shot("gone.png"), shot("newer.png"), shot("notes.txt"), shot("newer.png"), shot("older.png")]
+        let choices = ComparisonImageSources.choices(newestFirst, excluding: excluded) { $0 != missing }
+        precondition(choices.map(\.title) == ["newer.png", "older.png"],
+                     "choices are the other screenshots that exist, newest first, each once")
+        precondition(ComparisonImageSources.choices([shot("open.png")], excluding: excluded) { _ in true }.isEmpty,
+                     "with only the open capture there is nothing to pre-fill")
     }
 }

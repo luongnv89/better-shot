@@ -11,5 +11,6 @@ Sources/BetterShot/AnnotationShadowStyle.swift
 Sources/BetterShot/AnnotationSwatch.swift
 Sources/BetterShot/AnnotationCanvasSizePreset.swift
 Sources/BetterShot/AnnotationComparison.swift
+Sources/BetterShot/ComparisonImageSources.swift
 Sources/BetterShot/AnnotationBackgroundLayout+Comparison.swift
 Sources/BetterShot/AnnotationEditorHistory.swift

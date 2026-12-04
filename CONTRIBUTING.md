@@ -389,7 +389,7 @@ screenshot on one background. The types live in `AnnotationComparison.swift`:
 `ComparisonGeometry` (orientation, split 20–80%, gap 0–20%, swapped) clamps in its only
 initializer, which the inspector, undo, and decoding all go through, and changes only through
 value-returning transitions; image 2 is `SecondImageState`, either a `StagedSecondImage` (the
-file picked with Choose Image…, read in place and never written anywhere) or a
+file chosen in the editor, never written to History or the save folder) or a
 `CommittedSecondImage`, the companion file `<file>.second.png` beside the History image (the
 whole display name, as for the sidecar, so `Foo.png` and `Foo.jpg` never share one).
 `ScreenshotHistoryStore.commitAnnotations` writes the companion (PNG bytes as they are, other
@@ -423,14 +423,30 @@ export (`AnnotationRenderer.render`) decodes image 2 at full resolution from its
 `AnnotationBackgroundRenderer+Comparison.swift` draws it, the live canvas (`AnnotationCanvas+Comparison.swift`) and settled preview draw
 the same layout scaled, and the PNG cache key adds the geometry and image 2's bytes (nothing
 without a comparison). The Second Image section (`AnnotationComparisonInspector.swift`) holds
-Choose Image…, the orientation, Split and Gap sliders, Swap, Replace…, and Remove; each change
-is one undo step and a slider drag is one step. Before a commit replaces or removes the
+Side by Side, Stacked, Choose Image…, and Gallery… without image 2, and the orientation, Split
+and Gap sliders, Swap, Replace…, the gallery button, and Remove with it; each change is one undo
+step and a slider drag is one step. Image 2 sources (#10) all stage through
+`AnnotationEditorModel+Comparison.swift`: Choose Image… and gallery picks read the file in
+place; a drop on the section or the editor canvas (`secondImageDropDestination`, ignored while
+cropping) takes the first image file and stages a private copy (`stableImageSnapshotURL`,
+removed on load or close), so a temporary or moved file still saves. A drop that cannot be read
+names the file in the section and in the canvas's inline error bar (`canvasErrorMessage`) and is
+announced to VoiceOver, because the section may be closed or the inspector hidden. Side by Side and Stacked
+call `startComparison`, which pre-fills image 2 from the newest screenshot in
+`HistoryStore.records` other than the open capture (its display, base, raw, beautified, and
+edited files and each one's `.second.png` companion are excluded, and the file must exist) in one
+undo step; with no such capture it installs nothing and the section opens the file picker in
+that orientation. Pre-fill never runs on section expansion. The gallery popover
+(`AnnotationComparisonGalleryPicker.swift`) lists `MediaGalleryItem.collect` screenshots with
+the same exclusions; the pure filtering lives in `ComparisonImageSources.swift`. Before a commit replaces or removes the
 companion, `detachCommittedSecondImageSteps` points older undo steps at a private copy.
 [ImageComparisonCheck.swift](Tests/ImageComparisonCheck.swift) checks clamping, decoding, the
-sidecar rules, slot geometry, and undo steps, and
+sidecar rules, slot geometry, undo steps, and the image 2 source filters, and
 [ImageComparisonIntegration.swift](Tests/ImageComparisonIntegration.swift) checks exported
 pixels, both previews and the editor canvas, the cache key, frames and Fill, the companion
-file's lifecycle, reopening, old sidecars, and undo.
+file's lifecycle, reopening, old sidecars, and undo;
+[ImageComparisonSourcesIntegration.swift](Tests/ImageComparisonSourcesIntegration.swift) checks
+pre-fill, gallery picks, and drops.
 
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
@@ -611,7 +627,7 @@ with `make test` when production code changes.
 | Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |
 | Device frames in exports, both previews, and the editor canvas, with background, padding, shadow, and camera (also writes renders to `.build/device-frame-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME=1 bash Tests/run-exports.sh` |
 | The device-frame picker: MacBook display padding and background in exports and both previews, the saved frame, presets, and undo order (also writes renders and inspector snapshots to `.build/device-frame-picker-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME_PICKER=1 bash Tests/run-exports.sh` |
-| Two-image layouts: side by side and stacked placement, split, gap and swap in exports, both previews, and the editor canvas, the cache key, the companion file, the sidecar, and undo order (also writes renders and inspector snapshots to `.build/image-comparison-snapshots`) | `BETTERSHOT_CHECK_COMPARISON=1 bash Tests/run-exports.sh` |
+| Two-image layouts: side by side and stacked placement, split, gap and swap in exports, both previews, and the editor canvas, the cache key, the companion file, the sidecar, undo order, and image 2 from recent captures, the gallery, and drops (also writes renders, inspector, and gallery picker snapshots to `.build/image-comparison-snapshots`) | `BETTERSHOT_CHECK_COMPARISON=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |
