@@ -41,6 +41,7 @@ enum ImageComparisonCheck {
         checkStacked()
         checkSplitAndGap()
         checkFixedCanvas()
+        checkLargePairStaysWithinBudget()
         checkFrameAndFillGiveWay()
         var generator = SeededGenerator(seed: 0x0009_C0DE)
         let unchanged = checkNoComparisonIsUnchanged(&generator)
@@ -96,7 +97,7 @@ enum ImageComparisonCheck {
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         let image = json["secondImage"] as? [String: Any] ?? [:]
         precondition(Set(json.keys) == ["geometry", "secondImage"]
-                     && image as? [String: String] == ["companionFileName": "BetterShot_1.second.png"],
+                     && image as? [String: String] == ["companionFileName": "BetterShot_1.png.second.png"],
                      "the sidecar names only the companion file, never a picked path: \(json)")
 
         let geometryOnly = #"{"geometry":{"orientation":"stacked","splitRatio":0.5,"gap":0.04,"swapped":false}}"#
@@ -112,12 +113,18 @@ enum ImageComparisonCheck {
     static func checkCompanionPaths() throws {
         let display = URL(fileURLWithPath: "/History/Shot ✓ \"quoted\".jpg")
         let committed = CommittedSecondImage.companion(forDisplay: display)
-        precondition(committed.companionFileName == "Shot ✓ \"quoted\".second.png",
-                     "the companion is <stem>.second.png")
-        precondition(committed.url(forDisplay: display)?.path == "/History/Shot ✓ \"quoted\".second.png",
+        precondition(committed.companionFileName == "Shot ✓ \"quoted\".jpg.second.png",
+                     "the companion is <file>.second.png")
+        precondition(committed.url(forDisplay: display)?.path == "/History/Shot ✓ \"quoted\".jpg.second.png",
                      "the companion sits beside the display image")
-        for name in ["../Shot ✓ \"quoted\".second.png", "/etc/passwd", "Other.second.png", "Shot ✓ \"quoted\".base.jpg",
-                     "sub/Shot ✓ \"quoted\".second.png", ""] {
+        let png = URL(fileURLWithPath: "/History/Shot ✓ \"quoted\".png")
+        precondition(CommittedSecondImage.companionURL(forDisplay: png)
+                     != CommittedSecondImage.companionURL(forDisplay: display)
+                     && committed.url(forDisplay: png) == nil,
+                     "Foo.png and Foo.jpg in History never share a companion")
+        for name in ["../Shot ✓ \"quoted\".jpg.second.png", "/etc/passwd", "Other.jpg.second.png",
+                     "Shot ✓ \"quoted\".second.png", "Shot ✓ \"quoted\".png.second.png", "Shot ✓ \"quoted\".base.jpg",
+                     "sub/Shot ✓ \"quoted\".jpg.second.png", ""] {
             let fixture = Data(#"{"companionFileName":\#(try json(name))}"#.utf8)
             let decoded = try? JSONDecoder().decode(CommittedSecondImage.self, from: fixture)
             precondition(decoded != nil, "the fixture decodes \(name)")
@@ -237,11 +244,57 @@ extension ImageComparisonCheck {
         precondition(fitted.canvasSize == CGSize(width: 1280, height: 800) && fitted.contentScale > 1,
                      "the pair scales into the exact canvas")
         for rect in [slots.primaryCard, slots.secondaryCard] {
-            precondition(canvas.contains(rect) && rect.minX == rect.minX.rounded() && rect.minY == rect.minY.rounded(),
-                         "fixed-size slots sit inside the canvas on whole pixels: \(rect)")
+            precondition(canvas.contains(rect), "fixed-size slots sit inside the canvas: \(rect)")
         }
-        precondition(abs(fitted.imageRect.width / fitted.imageRect.height - 4 / 3) < 1e-9,
-                     "the screenshot keeps its shape")
+        for rect in [slots.primaryImage, slots.secondaryImage] {
+            precondition(rect.standardized == rect.integral, "fixed-size images sit on whole pixels: \(rect)")
+        }
+        // Whole-pixel edges keep the shape to within a pixel of the exact scale.
+        precondition(abs(fitted.imageRect.width - fitted.imageRect.height * 4 / 3) <= 1
+                     && abs(fitted.imageRect.width - 400 * fitted.contentScale) <= 1,
+                     "the screenshot keeps its shape: \(fitted.imageRect)")
+    }
+
+    /// A Retina screenshot beside an image of its size: ordinary splits keep the
+    /// screenshot's native pixels; a 20% split, which makes image 2 four times
+    /// its length, scales the canvas down to the budget with its shape kept.
+    static func checkLargePairStaysWithinBudget() {
+        let retina = CGSize(width: 3456, height: 2234)
+        var settings = AnnotationBackgroundSettings()
+        settings.style = .solid(.blue)
+        settings.padding = 0.1
+        let budget = AnnotationBackgroundLayout.comparisonPixelBudget
+        let maxLength = AnnotationBackgroundLayout.comparisonMaxCanvasLength
+        for orientation in [ComparisonOrientation.sideBySide, .stacked] {
+            for split in [0.5, 0.8] as [CGFloat] {
+                let native = layout(ComparisonGeometry(orientation: orientation, splitRatio: split),
+                                    second: retina, settings: settings, content: retina)
+                precondition(native.contentScale == 1 && native.imageRect.size == retina,
+                             "a \(split) split keeps the screenshot's native pixels: \(native.imageRect)")
+            }
+            let geometry = ComparisonGeometry(orientation: orientation, splitRatio: 0.2)
+            let capped = layout(geometry, second: retina, settings: settings, content: retina)
+            guard let slots = capped.comparison else { preconditionFailure("a capped pair still lays out") }
+            let canvas = capped.canvasSize
+            precondition(capped.contentScale < 1 && canvas.width * canvas.height <= budget * 1.001
+                         && max(canvas.width, canvas.height) <= maxLength,
+                         "a 20% split stays within the pixel budget: \(canvas)")
+            for rect in [slots.primaryImage, slots.secondaryImage] {
+                precondition(rect.standardized == rect.integral
+                             && CGRect(origin: .zero, size: canvas).contains(rect),
+                             "capped images sit on whole pixels on the canvas: \(rect)")
+            }
+            precondition(abs(capped.imageRect.width - retina.width * capped.contentScale) <= 1
+                         && abs(capped.imageRect.height - retina.height * capped.contentScale) <= 1,
+                         "the screenshot scales with the canvas: \(capped.imageRect)")
+            // At half size nothing is capped: the capped canvas is that one scaled,
+            // so a preview drawn from a smaller image has the export's shape.
+            let half = layout(geometry, second: retina, settings: settings,
+                              content: CGSize(width: retina.width / 2, height: retina.height / 2))
+            precondition(half.contentScale == 1
+                         && abs(canvas.width / canvas.height - half.canvasSize.width / half.canvasSize.height) < 0.005,
+                         "capping keeps the canvas's shape: \(canvas) vs \(half.canvasSize)")
+        }
     }
 
     static func checkFrameAndFillGiveWay() {
@@ -330,12 +383,9 @@ extension ImageComparisonCheck {
             let tolerance: CGFloat = settings.fixedCanvasSize == nil ? 0.5 : 1
             let canvas = CGRect(origin: .zero, size: placed.canvasSize).insetBy(dx: -tolerance, dy: -tolerance)
             for rect in [slots.primaryImage, slots.secondaryImage] {
-                precondition(rect.minX == rect.minX.rounded() && rect.minY == rect.minY.rounded(),
-                             "images start on whole pixels: \(rect)")
-                if settings.fixedCanvasSize == nil {
-                    precondition(rect.width == rect.width.rounded() && rect.height == rect.height.rounded(),
-                                 "on ratio canvases images are whole pixels: \(rect)")
-                }
+                precondition(rect.minX == rect.minX.rounded() && rect.minY == rect.minY.rounded()
+                             && rect.width == rect.width.rounded() && rect.height == rect.height.rounded(),
+                             "images are whole pixels on every canvas: \(rect)")
             }
             let photos = [(slots.primaryCard, slots.primaryImage), (slots.secondaryCard, slots.secondaryImage)]
             for (card, image) in photos {
@@ -348,7 +398,18 @@ extension ImageComparisonCheck {
                          "the photos never overlap")
             precondition(placed.imageRect == slots.primaryImage, "annotations follow the screenshot's slot")
             if settings.fixedCanvasSize == nil {
-                precondition(slots.primaryImage.size == size, "the screenshot keeps its native size")
+                // Past the pixel budget the whole canvas scales down; below it the
+                // screenshot keeps its native size.
+                let canvasPixels = placed.canvasSize.width * placed.canvasSize.height
+                let atBudget = canvasPixels >= AnnotationBackgroundLayout.comparisonPixelBudget * 0.99
+                    || max(placed.canvasSize.width, placed.canvasSize.height)
+                        >= AnnotationBackgroundLayout.comparisonMaxCanvasLength - 1
+                precondition(placed.contentScale == 1 ? slots.primaryImage.size == size : atBudget,
+                             "the screenshot keeps its native size unless the canvas is at the budget")
+                precondition(canvasPixels <= AnnotationBackgroundLayout.comparisonPixelBudget * 1.001
+                             && max(placed.canvasSize.width, placed.canvasSize.height)
+                                <= AnnotationBackgroundLayout.comparisonMaxCanvasLength,
+                             "ratio canvases stay within the budget: \(placed.canvasSize)")
             }
             let first = geometry.swapped ? slots.secondaryCard : slots.primaryCard
             let other = geometry.swapped ? slots.primaryCard : slots.secondaryCard

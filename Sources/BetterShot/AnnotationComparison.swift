@@ -117,7 +117,7 @@ nonisolated struct StagedSecondImage: Equatable, Sendable {
 }
 
 /// The second image's companion file beside the History display image,
-/// always `<stem>.second.png`. Apart from decoding, `companion(forDisplay:)`,
+/// always `<file>.second.png`. Apart from decoding, `companion(forDisplay:)`,
 /// called by the History store when it writes that file, is the only way to
 /// make one, so a staged (picked) URL can never reach the sidecar.
 nonisolated struct CommittedSecondImage: Codable, Equatable, Sendable {
@@ -131,10 +131,11 @@ nonisolated struct CommittedSecondImage: Codable, Equatable, Sendable {
         CommittedSecondImage(companionFileName: companionFileName(forDisplay: displayURL))
     }
 
-    /// e.g. `BetterShot_2026.png` -> `BetterShot_2026.second.png`. Always PNG, so
-    /// cleanup knows the name without reading the sidecar.
+    /// e.g. `BetterShot_2026.png` -> `BetterShot_2026.png.second.png`. Always PNG, so
+    /// cleanup knows the name without reading the sidecar; the whole display
+    /// name, as for the sidecar, keeps `Foo.png` and `Foo.jpg` apart.
     static func companionFileName(forDisplay displayURL: URL) -> String {
-        displayURL.deletingPathExtension().lastPathComponent + ".second.png"
+        displayURL.lastPathComponent + ".second.png"
     }
 
     static func companionURL(forDisplay displayURL: URL) -> URL {

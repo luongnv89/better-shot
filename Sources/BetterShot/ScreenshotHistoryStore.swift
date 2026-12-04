@@ -287,7 +287,7 @@ final class ScreenshotHistoryStore {
     /// - Writes the editable `.bettershot` sidecar document so the annotations
     ///   can be re-opened and edited later.
     /// - Commits a two-image layout's image 2 (#9) to its companion file
-    ///   (`<stem>.second.png`), the only place a staged image turns into the
+    ///   (`<file>.second.png`), the only place a staged image turns into the
     ///   committed one the sidecar stores, or removes the file without one.
     @discardableResult
     func commitAnnotations(

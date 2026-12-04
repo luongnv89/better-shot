@@ -30,8 +30,9 @@ extension AnnotationBackgroundLayout {
     /// The pair forms one composition card that the canvas pads, aligns and
     /// offsets as it does a single screenshot. Along the split, the cards' lengths
     /// follow the split ratio, with the screenshot at its native size on ratio
-    /// canvases; image 2 scales to its card's length, and the shorter card
-    /// centres across the split. Slot rects sit on whole pixels.
+    /// canvases unless the canvas would pass `comparisonPixelBudget`, which
+    /// scales the whole canvas down; image 2 scales to its card's length, and the
+    /// shorter card centres across the split. Slot rects sit on whole pixels.
     nonisolated static func make(
         contentSize: CGSize,
         settings: AnnotationBackgroundSettings,
@@ -68,27 +69,49 @@ extension AnnotationBackgroundLayout {
             paddingBasis: min(composition.size.width, composition.size.height),
             settings: settings
         )
+        // A narrow split can make image 2 several times the screenshot's length;
+        // past the budget the whole canvas scales down, so it keeps its shape.
+        let scale = comparisonBudgetScale(for: placed.canvasSize)
         // The export's bitmap is the canvas rounded up; snapping the card inside
         // it keeps every slot on whole pixels and on the canvas.
-        let canvasSize = CGSize(width: placed.canvasSize.width.rounded(.up),
-                                height: placed.canvasSize.height.rounded(.up))
+        let canvasSize = CGSize(width: min((placed.canvasSize.width * scale).rounded(.up), comparisonMaxCanvasLength),
+                                height: min((placed.canvasSize.height * scale).rounded(.up), comparisonMaxCanvasLength))
+        let cardSize = CGSize(width: composition.size.width * scale, height: composition.size.height * scale)
         func snapped(_ origin: CGFloat, room: CGFloat) -> CGFloat {
-            min(max(0, origin.rounded()), max(0, room))
+            min(max(0, (origin * scale).rounded()), max(0, room))
         }
         let cardRect = CGRect(
-            origin: CGPoint(x: snapped(placed.cardRect.minX, room: canvasSize.width - composition.size.width),
-                            y: snapped(placed.cardRect.minY, room: canvasSize.height - composition.size.height)),
-            size: composition.size
+            origin: CGPoint(x: snapped(placed.cardRect.minX, room: canvasSize.width - cardSize.width),
+                            y: snapped(placed.cardRect.minY, room: canvasSize.height - cardSize.height)),
+            size: cardSize
         )
-        let slots = composition.slots.placed(at: cardRect.origin, scale: 1)
+        let slots = composition.slots.placed(at: cardRect.origin, scale: scale)
         return AnnotationBackgroundLayout(
             canvasSize: canvasSize,
             cardRect: cardRect,
             imageRect: slots.primaryImage,
-            padding: placed.padding,
-            contentScale: 1,
+            padding: placed.padding * scale,
+            contentScale: scale,
             comparison: slots
         )
+    }
+
+    /// The most pixels a two-image ratio canvas may hold: that of the largest
+    /// fixed-size canvas (8192 x 8192, about 268 MB of RGBA per bitmap).
+    nonisolated static var comparisonPixelBudget: CGFloat {
+        let side = CGFloat(AnnotationCanvasSize.pixelRange.upperBound)
+        return side * side
+    }
+
+    /// The longest side a two-image ratio canvas may have.
+    nonisolated static let comparisonMaxCanvasLength: CGFloat = 16384
+
+    /// 1, or the scale that brings a ratio canvas of `size` within the budget.
+    nonisolated static func comparisonBudgetScale(for size: CGSize) -> CGFloat {
+        guard size.width > 0, size.height > 0 else { return 1 }
+        let byArea = (comparisonPixelBudget / (size.width * size.height)).squareRoot()
+        let byLength = comparisonMaxCanvasLength / max(size.width, size.height)
+        return min(1, byArea, byLength)
     }
 
     /// The screenshot's corners: rounded unless they sit on a canvas edge the
@@ -182,14 +205,16 @@ nonisolated struct AnnotationComparisonComposition {
 }
 
 extension AnnotationComparisonSlots {
-    /// Scales the composition onto the canvas at `origin`. Each image's origin
-    /// snaps to a whole pixel and its card follows it; sizes only scale, as a
-    /// fixed canvas scales a single screenshot, so annotations keep their aspect.
+    /// Scales the composition onto the canvas at `origin`. Each image's edges
+    /// snap to whole pixels, so a scaled image keeps its shape to within a pixel,
+    /// and its card rings it; at scale 1 from a whole origin nothing moves.
     nonisolated func placed(at origin: CGPoint, scale: CGFloat) -> AnnotationComparisonSlots {
         func place(image: CGRect, card: CGRect) -> (image: CGRect, card: CGRect) {
-            let placedImage = CGRect(x: (origin.x + image.minX * scale).rounded(),
-                                     y: (origin.y + image.minY * scale).rounded(),
-                                     width: image.width * scale, height: image.height * scale)
+            let minX = (origin.x + image.minX * scale).rounded()
+            let minY = (origin.y + image.minY * scale).rounded()
+            let maxX = max(minX + 1, (origin.x + image.maxX * scale).rounded())
+            let maxY = max(minY + 1, (origin.y + image.maxY * scale).rounded())
+            let placedImage = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
             let inset = (image.minX - card.minX) * scale
             return (placedImage, placedImage.insetBy(dx: -inset, dy: -inset))
         }

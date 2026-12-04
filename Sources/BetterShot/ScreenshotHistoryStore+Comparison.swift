@@ -8,10 +8,10 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Image 2 of a two-image layout (#9) lives beside its History image as
-/// `<stem>.second.png`. Only a commit writes it, from the editor's staged
+/// `<file>.second.png`. Only a commit writes it, from the editor's staged
 /// image, and the store removes it with the edit or the screenshot.
 extension ScreenshotHistoryStore {
-    /// e.g. `BetterShot_2026.png` -> `BetterShot_2026.second.png`.
+    /// e.g. `BetterShot_2026.png` -> `BetterShot_2026.png.second.png`.
     static func secondImageURL(for displayURL: URL) -> URL {
         CommittedSecondImage.companionURL(forDisplay: displayURL)
     }

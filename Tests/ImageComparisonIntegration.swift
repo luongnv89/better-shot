@@ -402,7 +402,7 @@ extension ImageComparisonIntegration {
         let store = ScreenshotHistoryStore.shared
         let historyURL = store.importScreenshot(from: fixtures.source, named: "Comparison ✓ \"one\".png")
         let companion = ScreenshotHistoryStore.secondImageURL(for: historyURL)
-        precondition(companion.lastPathComponent == "Comparison ✓ \"one\".second.png", "the companion's name")
+        precondition(companion.lastPathComponent == "Comparison ✓ \"one\".png.second.png", "the companion's name")
         let fileManager = FileManager.default
 
         let model = AnnotationEditorModel()

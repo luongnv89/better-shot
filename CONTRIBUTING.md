@@ -390,7 +390,8 @@ screenshot on one background. The types live in `AnnotationComparison.swift`:
 initializer, which the inspector, undo, and decoding all go through, and changes only through
 value-returning transitions; image 2 is `SecondImageState`, either a `StagedSecondImage` (the
 file picked with Choose Image…, read in place and never written anywhere) or a
-`CommittedSecondImage`, the companion file `<stem>.second.png` beside the History image.
+`CommittedSecondImage`, the companion file `<file>.second.png` beside the History image (the
+whole display name, as for the sidecar, so `Foo.png` and `Foo.jpg` never share one).
 `ScreenshotHistoryStore.commitAnnotations` writes the companion (PNG bytes as they are, other
 formats re-encoded as PNG) before anything else and is the only place a staged image becomes a
 committed one, so a picked path never reaches the sidecar. `removeAnnotations`, `delete`, and
@@ -398,14 +399,18 @@ committed one, so a picked path never reaches the sidecar. `removeAnnotations`, 
 removes it too. The sidecar keeps the optional `comparison` key on `AnnotationDocument`
 (omitted without one; version stays 2; nothing is added to `StoredBackground`, which presets and
 Default Look share); a comparison without image 2 does not decode and is dropped on its own,
-and a decoded companion name resolves only to its own display image's `<stem>.second.png`.
+and a decoded companion name resolves only to its own display image's `<file>.second.png`.
 `AnnotationBackgroundLayout.make(contentSize:settings:comparison:)`
 (`AnnotationBackgroundLayout+Comparison.swift`) builds one composition card that the canvas pads,
 aligns, and offsets like a single screenshot: along the split the slots follow the split ratio,
 with the screenshot at its native size on ratio canvases (`imageRect` stays the screenshot's,
 so annotations, crop, and hit-testing follow its slot under Swap), image 2 fills its slot's
 length at its own aspect ratio, the gap is a share of the two slots' length, and both images
-land on whole pixels. Only image 2's aspect ratio matters, so its preview lays out like the file.
+land on whole pixels, edges included, on ratio and fixed-size canvases alike (a scaled image keeps
+its shape to within a pixel). A ratio canvas that would pass `comparisonPixelBudget` (the
+largest fixed-size canvas, 8192 x 8192 pixels) or 16384 pixels on a side, as a 20% split beside
+a large image 2 can, scales down as a whole (`contentScale` below 1), so the preview, the
+settled preview, and the export keep one shape. Only image 2's aspect ratio matters, so its preview lays out like the file.
 Swap reverses the slot order; the screenshot stays the base image. Switching orientation changes
 geometry only. While a comparison is shown, `resolved(forComparison:)` hides the device frame
 and turns Fill into Fit (the stored settings keep both); each photo gets its own border,
@@ -414,8 +419,8 @@ one card, scene blur covers it, and Screenshot progressive blur stays on the scr
 is always read through `AnnotationSecondImageDecoder`, which applies its EXIF orientation, so its
 size, the editor preview (either preview resolution), the export, and the companion file (stored
 upright) agree on a phone photo. The
-exporter (`AnnotationBackgroundRenderer+Comparison.swift`) decodes image 2 at full resolution
-from its file, the live canvas (`AnnotationCanvas+Comparison.swift`) and settled preview draw
+export (`AnnotationRenderer.render`) decodes image 2 at full resolution from its file and
+`AnnotationBackgroundRenderer+Comparison.swift` draws it, the live canvas (`AnnotationCanvas+Comparison.swift`) and settled preview draw
 the same layout scaled, and the PNG cache key adds the geometry and image 2's bytes (nothing
 without a comparison). The Second Image section (`AnnotationComparisonInspector.swift`) holds
 Choose Image…, the orientation, Split and Gap sliders, Swap, Replace…, and Remove; each change
