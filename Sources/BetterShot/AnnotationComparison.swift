@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import ImageIO
 
 /// Two-image layouts (#9): a second image beside (side by side) or below
 /// (stacked) the screenshot on one shared background.
@@ -220,5 +221,47 @@ nonisolated struct AnnotationComparisonImage: @unchecked Sendable {
 
     var layoutInput: AnnotationComparisonLayoutInput {
         AnnotationComparisonLayoutInput(geometry: geometry, secondContentSize: pixelSize)
+    }
+}
+
+/// Image 2 the right way up. Phone photos often store an EXIF orientation;
+/// its size, the editor preview, the export and the companion file all read
+/// image 2 here, so they agree. An image without one decodes exactly as stored.
+nonisolated enum AnnotationSecondImageDecoder {
+    /// The upright pixel size.
+    static func size(at url: URL) -> CGSize? {
+        guard let source = source(at: url), let stored = storedInfo(source) else { return nil }
+        let size = stored.size
+        return (5...8).contains(stored.orientation) ? CGSize(width: size.height, height: size.width) : size
+    }
+
+    /// The upright image, at full size or with its longer edge at most `maxPixelSize`.
+    static func image(at url: URL, maxPixelSize: CGFloat? = nil) -> CGImage? {
+        guard let source = source(at: url), let stored = storedInfo(source) else { return nil }
+        let longest = max(stored.size.width, stored.size.height)
+        let limit = min(maxPixelSize ?? longest, longest)
+        if stored.orientation == 1, limit >= longest {
+            return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceShouldCache: false,
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, Int(limit.rounded(.up)))
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private static func source(at url: URL) -> CGImageSource? {
+        CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+    }
+
+    private static func storedInfo(_ source: CGImageSource) -> (size: CGSize, orientation: UInt32)? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+              width > 0, height > 0 else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        return (CGSize(width: width, height: height), (1...8).contains(orientation) ? orientation : 1)
     }
 }

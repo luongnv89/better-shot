@@ -410,7 +410,10 @@ Swap reverses the slot order; the screenshot stays the base image. Switching ori
 geometry only. While a comparison is shown, `resolved(forComparison:)` hides the device frame
 and turns Fill into Fit (the stored settings keep both); each photo gets its own border,
 corners, and shadow (both shadows go down before either photo), the camera turns the pair as
-one card, scene blur covers it, and Screenshot progressive blur stays on the screenshot. The
+one card, scene blur covers it, and Screenshot progressive blur stays on the screenshot. Image 2
+is always read through `AnnotationSecondImageDecoder`, which applies its EXIF orientation, so its
+size, the editor preview (either preview resolution), the export, and the companion file (stored
+upright) agree on a phone photo. The
 exporter (`AnnotationBackgroundRenderer+Comparison.swift`) decodes image 2 at full resolution
 from its file, the live canvas (`AnnotationCanvas+Comparison.swift`) and settled preview draw
 the same layout scaled, and the PNG cache key adds the geometry and image 2's bytes (nothing

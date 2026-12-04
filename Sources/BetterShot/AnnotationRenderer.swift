@@ -143,7 +143,9 @@ enum AnnotationRenderer {
                     // Image 2 is decoded at full resolution from its file; an
                     // unreadable one fails the render rather than dropping out.
                     let secondImage = try comparison.map { comparison in
-                        let image = try loadSourceImage(sourceURL: comparison.secondImageURL)
+                        guard let image = AnnotationSecondImageDecoder.image(at: comparison.secondImageURL) else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
                         return AnnotationComparisonImage(geometry: comparison.geometry, image: image,
                                                          pixelSize: CGSize(width: image.width, height: image.height))
                     }

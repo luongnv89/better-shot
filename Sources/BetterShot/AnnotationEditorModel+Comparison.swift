@@ -175,15 +175,14 @@ extension AnnotationEditorModel {
             comparison = newValue
             return true
         }
+        let previewLimit = BetterShotPreferences.lowResolutionEditorPreview ? previewImageMaxPixelSize : nil
         guard let url = newValue.secondImageURL(displayURL: sourceURL),
-              let size = ScreenshotImageLoader.imageSize(at: url), size.width > 0, size.height > 0,
-              let preview = BetterShotPreferences.lowResolutionEditorPreview
-                ? ScreenshotImageLoader.downsampledImage(at: url, maxPixelSize: previewImageMaxPixelSize)
-                : ScreenshotImageLoader.fullResolutionImage(at: url) else {
+              let size = AnnotationSecondImageDecoder.size(at: url),
+              let preview = AnnotationSecondImageDecoder.image(at: url, maxPixelSize: previewLimit) else {
             return false
         }
         comparison = newValue
-        secondPreviewImage = preview
+        secondPreviewImage = NSImage(cgImage: preview, size: CGSize(width: preview.width, height: preview.height))
         secondImageSize = size
         return true
     }

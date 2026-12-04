@@ -47,8 +47,8 @@ extension ScreenshotHistoryStore {
     }
 
     /// Copies image 2 into its companion file, replacing any earlier one
-    /// atomically: a PNG keeps its bytes, anything else is re-encoded as PNG,
-    /// which keeps every decoded pixel.
+    /// atomically: a PNG keeps its bytes, anything else is re-encoded as an
+    /// upright PNG, which keeps every decoded pixel.
     nonisolated static func writeSecondImage(from sourceURL: URL, to destinationURL: URL) throws {
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
               CGImageSourceGetCount(source) > 0 else {
@@ -60,12 +60,14 @@ extension ScreenshotHistoryStore {
         if CGImageSourceGetType(source) as String? == UTType.png.identifier {
             try FileManager.default.copyItem(at: sourceURL, to: stagingURL)
         } else {
-            guard let destination = CGImageDestinationCreateWithURL(
-                stagingURL as CFURL, UTType.png.identifier as CFString, 1, nil
-            ) else {
+            // Stored upright, so the PNG needs no orientation of its own.
+            guard let image = AnnotationSecondImageDecoder.image(at: sourceURL),
+                  let destination = CGImageDestinationCreateWithURL(
+                    stagingURL as CFURL, UTType.png.identifier as CFString, 1, nil
+                  ) else {
                 throw CocoaError(.fileWriteUnknown)
             }
-            CGImageDestinationAddImageFromSource(destination, source, 0, nil)
+            CGImageDestinationAddImage(destination, image, nil)
             guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
         }
         if FileManager.default.fileExists(atPath: destinationURL.path) {
