@@ -243,7 +243,7 @@ final class RecordingBarPresenter {
         panel.isFloatingPanel = true
         panel.isReleasedWhenClosed = false
         panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.collectionBehavior = CaptureOverlayWindowBehavior.overlay
         panel.isMovableByWindowBackground = true
         // The controls track hover themselves so they still highlight while
         // BetterShot is in the background, which is the whole time a recording
