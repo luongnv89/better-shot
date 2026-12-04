@@ -387,7 +387,10 @@ struct MediaGalleryContent: View {
         .onChange(of: category) { _, category in onCategoryChange(category) }
         .onChange(of: focusedItem) {
             // A click moves focus before its tap gesture runs; only keyboard focus selects here.
+            // VoiceOver moves focus with its cursor, which would collapse a multi-selection, so
+            // VoiceOver users select through the card's Select / Add to Selection actions instead.
             guard let focusedItem, !selection.ids.contains(focusedItem),
+                  !NSWorkspace.shared.isVoiceOverEnabled,
                   ![.leftMouseDown, .leftMouseUp].contains(NSApp.currentEvent?.type) else { return }
             selection.select(focusedItem)
         }
@@ -434,9 +437,9 @@ struct MediaGalleryContent: View {
                                 command: flags.contains(.command), shift: flags.contains(.shift))
                 if !listView, selection.ids.contains(item.id) { focusedItem = item.id }
             },
-            onToggleSelection: {
+            onToggleSelection: listView ? nil : {
                 selection.click(item.id, visible: visible.map(\.id), command: true)
-                if !listView, selection.ids.contains(item.id) { focusedItem = item.id }
+                if selection.ids.contains(item.id) { focusedItem = item.id }
             },
             batchResize: item.batchResizeSource == nil ? nil : {
                 // A right-click inside the selection resizes all of it; elsewhere only that item.

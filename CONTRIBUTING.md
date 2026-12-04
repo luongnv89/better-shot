@@ -492,7 +492,8 @@ item, Command-click toggles, and Shift-click selects the visible range from the 
 Arrow keys move from the `lead` (the item last clicked or moved to) and select one item;
 Shift-arrow arrives as a key press (`onKeyPress`, since `onMoveCommand` never sees it) and
 selects the range from the anchor to the new lead. Each card's VoiceOver Add to Selection /
-Remove from Selection action toggles it like a Command-click. The list view's `Table` selects natively and opens rows through its primary action.
+Remove from Selection action toggles it like a Command-click; while VoiceOver runs, focus
+changes never select, so moving the VoiceOver cursor keeps a multi-selection. The list view's `Table` selects natively and opens rows through its primary action.
 Batch Resize sends the selected screenshots with a local file (`batchResizeSource`) in
 display order to `BatchResizeWindowController.open(sources:on:)`; videos and cloud-only
 items are skipped.
