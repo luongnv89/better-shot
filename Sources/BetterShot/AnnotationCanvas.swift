@@ -378,9 +378,9 @@ struct AnnotationCanvas: View {
 
         return ZStack(alignment: .topLeading) {
             // Both shadows under both photos, in the export's order.
-            secondPhotoBacking(photos.second)
-            screenshotFrameBacking(geometry: screenshotGeometry,
-                                   imageCornerRadii: clipCorners)
+            photoBackings(photos,
+                          screenshot: screenshotGeometry,
+                          imageCornerRadii: clipCorners)
             secondPhotoImage(photos.second)
             screenshot(photos.screenshot, imageFrame: imageFrame, clipCorners: clipCorners)
             AnnotationDeviceFrameChrome(geometry: screenshotGeometry.deviceFrame, layer: .front)

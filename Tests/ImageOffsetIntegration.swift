@@ -283,7 +283,7 @@ extension ImageOffsetIntegration {
                     }
                     .padding(12)
                     let url = output.appendingPathComponent("\(name)-\(scheme)-\(Int(width)).png")
-                    try snapshot(view, scheme: scheme, width: width, height: 640, to: url)
+                    try snapshot(view, scheme: scheme, width: width, height: 860, to: url)
                 }
             }
         }

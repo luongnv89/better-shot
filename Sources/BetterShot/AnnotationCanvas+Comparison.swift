@@ -14,6 +14,11 @@ import SwiftUI
 struct AnnotationCanvasPhotos {
     let screenshot: NSImage
     let second: AnnotationCanvasSecondPhoto?
+    /// Where the backings' shadows stop, as the export cuts them at the canvas
+    /// edge (#24). Nil under a camera effect: the projected foreground is
+    /// already clipped to the canvas, and a cut before the projection would
+    /// drop shadow the tilt brings back in.
+    let backingClip: CGRect?
 
     init(
         model: AnnotationEditorModel,
@@ -22,6 +27,8 @@ struct AnnotationCanvasPhotos {
         screenshot: NSImage
     ) {
         self.screenshot = screenshot
+        let showsCamera = !model.isCropping && model.editingTextID == nil
+        backingClip = showsCamera && model.backgroundSettings.camera.hasEffect ? nil : display.canvasFrame
         let settings = model.renderBackgroundSettings
         second = display.comparison.flatMap { slots in
             model.secondPreviewImage.map { image in
@@ -40,6 +47,21 @@ struct AnnotationCanvasSecondPhoto {
 }
 
 extension AnnotationCanvas {
+    /// Both photos' backings (shadows, borders, device-frame backs) in the
+    /// export's order, cut at the canvas edge where the export cuts them.
+    func photoBackings(
+        _ photos: AnnotationCanvasPhotos,
+        screenshot geometry: AnnotationScreenshotFrameGeometry,
+        imageCornerRadii: RectangleCornerRadii
+    ) -> some View {
+        ZStack(alignment: .topLeading) {
+            secondPhotoBacking(photos.second)
+            screenshotFrameBacking(geometry: geometry, imageCornerRadii: imageCornerRadii)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .canvasClip(photos.backingClip)
+    }
+
     @ViewBuilder
     func secondPhotoBacking(_ photo: AnnotationCanvasSecondPhoto?) -> some View {
         if let photo {
@@ -53,6 +75,22 @@ extension AnnotationCanvas {
         if let photo {
             screenshot(photo.image, imageFrame: photo.geometry.imageRect,
                        clipCorners: swiftUICornerRadii(photo.geometry.imageCornerRadii))
+        }
+    }
+}
+
+extension View {
+    /// Masks to `frame`, in this view's coordinates; nil leaves it whole.
+    @ViewBuilder
+    func canvasClip(_ frame: CGRect?) -> some View {
+        if let frame {
+            mask {
+                Rectangle()
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+            }
+        } else {
+            self
         }
     }
 }
