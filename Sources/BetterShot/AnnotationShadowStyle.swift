@@ -58,22 +58,70 @@ enum AnnotationShadowStyle: String, CaseIterable, Identifiable, Codable {
     /// The slider mostly grows the drop rather than darkening it: opacity
     /// reaches its ceiling early and stays there, which is what keeps a large
     /// shadow from turning into a black smear.
-    func layer(strength: CGFloat, referenceEdge: CGFloat) -> AnnotationShadowLayer? {
+    ///
+    /// Manual adjustments act on the style's result: blur rescales only the
+    /// spread (the style's drop keeps its length), offsets add to the drop, and
+    /// opacity rescales the alpha. Identity adjustments return the style alone.
+    func layer(
+        strength: CGFloat,
+        referenceEdge: CGFloat,
+        adjustments: AnnotationShadowAdjustments = AnnotationShadowAdjustments()
+    ) -> AnnotationShadowLayer? {
         let strength = min(max(strength, 0), 1)
         guard strength > 0, referenceEdge > 0 else { return nil }
 
+        let adjustments = adjustments.clamped
         let radius = referenceEdge * 0.17 * strength * radiusScale
         let alpha = min(0.5, min(0.35, 0.08 + strength * 1.35) * opacityScale)
         return AnnotationShadowLayer(
-            yOffset: radius * yOffsetScale,
-            radius: radius,
-            alpha: alpha
+            xOffset: adjustments.offsetX * referenceEdge,
+            yOffset: radius * yOffsetScale + adjustments.offsetY * referenceEdge,
+            radius: radius * adjustments.blur,
+            alpha: min(1, alpha * adjustments.opacity)
         )
+    }
+}
+
+/// Manual shadow controls (#4) layered on top of a shadow style. Blur and
+/// opacity multiply the style's spread and darkness; offsets move the shadow by
+/// a fraction of the card's shorter edge (+X right, +Y down), so the same
+/// values look alike on any capture size. The defaults leave a style untouched,
+/// which is how projects saved before these controls keep their shadow.
+nonisolated struct AnnotationShadowAdjustments: Equatable {
+    static let blurRange: ClosedRange<CGFloat> = 0...3
+    static let offsetRange: ClosedRange<CGFloat> = -0.25...0.25
+    static let opacityRange: ClosedRange<CGFloat> = 0...2
+
+    var blur: CGFloat = 1
+    var offsetX: CGFloat = 0
+    var offsetY: CGFloat = 0
+    var opacity: CGFloat = 1
+
+    var isIdentity: Bool {
+        self == AnnotationShadowAdjustments()
+    }
+
+    /// Every value inside its slider range; a non-finite value falls back to
+    /// its identity so a damaged project still renders the style's shadow.
+    var clamped: AnnotationShadowAdjustments {
+        AnnotationShadowAdjustments(
+            blur: Self.clamp(blur, to: Self.blurRange, identity: 1),
+            offsetX: Self.clamp(offsetX, to: Self.offsetRange, identity: 0),
+            offsetY: Self.clamp(offsetY, to: Self.offsetRange, identity: 0),
+            opacity: Self.clamp(opacity, to: Self.opacityRange, identity: 1)
+        )
+    }
+
+    static func clamp(_ value: CGFloat, to range: ClosedRange<CGFloat>, identity: CGFloat) -> CGFloat {
+        guard value.isFinite else { return identity }
+        return min(max(value, range.lowerBound), range.upperBound)
     }
 }
 
 /// A resolved card shadow.
 struct AnnotationShadowLayer {
+    /// Rightward shift, in the same units as `radius`.
+    var xOffset: CGFloat
     /// Downward drop, in the same units as `radius`.
     var yOffset: CGFloat
     /// SwiftUI blur radius. Core Graphics wants roughly twice this.
@@ -94,6 +142,7 @@ struct AnnotationCardShadowBackdrop: View {
     var size: CGSize
     var strength: CGFloat
     var style: AnnotationShadowStyle
+    var adjustments: AnnotationShadowAdjustments
 
     var body: some View {
         let shape = UnevenRoundedRectangle(cornerRadii: cornerRadii, style: .continuous)
@@ -101,7 +150,7 @@ struct AnnotationCardShadowBackdrop: View {
             shape
                 .fill(Color.black)
                 .modifier(
-                    AnnotationCardShadow(strength: strength, style: style, size: size)
+                    AnnotationCardShadow(strength: strength, style: style, adjustments: adjustments, size: size)
                 )
             shape
                 .fill(Color.black)
@@ -117,17 +166,19 @@ struct AnnotationCardShadowBackdrop: View {
 struct AnnotationCardShadow: ViewModifier {
     var strength: CGFloat
     var style: AnnotationShadowStyle
+    var adjustments: AnnotationShadowAdjustments
     var size: CGSize
 
     func body(content: Content) -> some View {
         let layer = style.layer(
             strength: strength,
-            referenceEdge: min(size.width, size.height)
+            referenceEdge: min(size.width, size.height),
+            adjustments: adjustments
         )
         return content.shadow(
             color: .black.opacity(Double(layer?.alpha ?? 0)),
             radius: layer?.radius ?? 0,
-            x: 0,
+            x: layer?.xOffset ?? 0,
             y: layer?.yOffset ?? 0
         )
     }

@@ -1,0 +1,4 @@
+Sources/BetterShot/AnnotationBackgroundNoise.swift
+Sources/BetterShot/AnnotationEditorHistory.swift
+Sources/BetterShot/AnnotationComparison.swift
+Sources/BetterShot/AnnotationDeviceFrame.swift

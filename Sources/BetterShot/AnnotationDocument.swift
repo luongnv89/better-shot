@@ -26,6 +26,10 @@ struct AnnotationDocument: Codable, Equatable {
     var shapes: [AnnoShape]
     var bindings: [ArrowBinding]
     var background: StoredBackground
+    /// The two-image layout (#9), present only while one is set, so other
+    /// documents encode exactly as before. Background presets and Default Look
+    /// share `StoredBackground`, so it lives here instead.
+    var comparison: StoredComparison?
 
     init(
         shapes: [AnnoShape],
@@ -50,6 +54,9 @@ struct AnnotationDocument: Codable, Equatable {
         // background survives.
         shapes = version >= 2 ? (try container.decodeIfPresent([AnnoShape].self, forKey: .shapes) ?? []) : []
         bindings = version >= 2 ? (try container.decodeIfPresent([ArrowBinding].self, forKey: .bindings) ?? []) : []
+        // An unreadable comparison (no image 2, say) is dropped on its own, so
+        // the annotations and background still open.
+        comparison = try? container.decodeIfPresent(StoredComparison.self, forKey: .comparison)
     }
 
     var backgroundSettings: AnnotationBackgroundSettings {
@@ -72,6 +79,27 @@ struct StoredBackground: Codable, Equatable {
     var progressiveBlur: StoredProgressiveBlurSettings?
     var border: StoredScreenshotBorder?
     var watermark: StoredWatermark?
+    /// Present only for a fixed-size canvas, so documents without one encode
+    /// exactly as before. The App Store preset is derived from the dimensions.
+    var canvasWidth: Int?
+    var canvasHeight: Int?
+    var canvasScaling: String?
+    /// Present only when the screenshot is offset, for the same reason.
+    var imageOffsetX: Double?
+    var imageOffsetY: Double?
+    /// Manual shadow controls, each present only when it differs from the
+    /// style's own shadow, for the same reason.
+    var shadowBlur: Double?
+    var shadowOffsetX: Double?
+    var shadowOffsetY: Double?
+    var shadowOpacity: Double?
+    /// Background grain, present only when it is on, for the same reason.
+    var noise: Double?
+    /// The device frame and the MacBook display options (#8), each present
+    /// only when set, for the same reason. An unknown frame loads as none.
+    var deviceFrame: String?
+    var displayPadding: Double?
+    var displayReusesBackground: Bool?
 
     init(_ settings: AnnotationBackgroundSettings) {
         switch settings.style {
@@ -96,6 +124,20 @@ struct StoredBackground: Codable, Equatable {
         progressiveBlur = StoredProgressiveBlurSettings(settings.progressiveBlur)
         border = StoredScreenshotBorder(settings.border)
         watermark = StoredWatermark(settings.watermark)
+        canvasWidth = settings.fixedCanvasSize?.width
+        canvasHeight = settings.fixedCanvasSize?.height
+        canvasScaling = settings.fixedCanvasSize?.scaling.rawValue
+        imageOffsetX = settings.imageOffset.x == 0 ? nil : Double(settings.imageOffset.x)
+        imageOffsetY = settings.imageOffset.y == 0 ? nil : Double(settings.imageOffset.y)
+        let shadowAdjustments = settings.shadowAdjustments
+        shadowBlur = shadowAdjustments.blur == 1 ? nil : Double(shadowAdjustments.blur)
+        shadowOffsetX = shadowAdjustments.offsetX == 0 ? nil : Double(shadowAdjustments.offsetX)
+        shadowOffsetY = shadowAdjustments.offsetY == 0 ? nil : Double(shadowAdjustments.offsetY)
+        shadowOpacity = shadowAdjustments.opacity == 1 ? nil : Double(shadowAdjustments.opacity)
+        noise = settings.noise == 0 ? nil : Double(settings.noise)
+        deviceFrame = settings.deviceFrame.isVisible ? settings.deviceFrame.rawValue : nil
+        displayPadding = settings.deviceFrameDisplay.padding == 0 ? nil : Double(settings.deviceFrameDisplay.padding)
+        displayReusesBackground = settings.deviceFrameDisplay.reusesBackground ? true : nil
     }
 
     var settings: AnnotationBackgroundSettings {
@@ -132,7 +174,48 @@ struct StoredBackground: Codable, Equatable {
         if let watermark {
             output.watermark = watermark.settings
         }
+        if let canvasWidth, let canvasHeight {
+            output.fixedCanvasSize = AnnotationCanvasSize(
+                width: canvasWidth,
+                height: canvasHeight,
+                scaling: canvasScaling.flatMap(AnnotationCanvasScaling.init(rawValue:)) ?? .fit
+            )
+        }
+        output.imageOffset = CGPoint(x: Self.imageOffset(imageOffsetX), y: Self.imageOffset(imageOffsetY))
+        output.shadowAdjustments = AnnotationShadowAdjustments(
+            blur: Self.shadowAdjustment(shadowBlur, range: AnnotationShadowAdjustments.blurRange, identity: 1),
+            offsetX: Self.shadowAdjustment(shadowOffsetX, range: AnnotationShadowAdjustments.offsetRange, identity: 0),
+            offsetY: Self.shadowAdjustment(shadowOffsetY, range: AnnotationShadowAdjustments.offsetRange, identity: 0),
+            opacity: Self.shadowAdjustment(shadowOpacity, range: AnnotationShadowAdjustments.opacityRange, identity: 1)
+        )
+        output.noise = Self.noise(noise)
+        output.deviceFrame = deviceFrame.flatMap(AnnotationDeviceFrame.init(rawValue:)) ?? .none
+        output.deviceFrameDisplay = AnnotationDeviceFrameDisplay(
+            padding: displayPadding.map { AnnotationDeviceFrameDisplay.clampedPadding(CGFloat($0)) } ?? 0,
+            reusesBackground: displayReusesBackground ?? false
+        )
         return output
+    }
+
+    /// A missing or unreadable amount is no grain; others clamp to the slider range.
+    private static func noise(_ value: Double?) -> CGFloat {
+        guard let value, value.isFinite else { return 0 }
+        let range = AnnotationBackgroundSettings.noiseRange
+        return min(max(CGFloat(value), range.lowerBound), range.upperBound)
+    }
+
+    /// A missing or unreadable adjustment leaves the style's shadow alone;
+    /// others clamp to the slider range.
+    private static func shadowAdjustment(_ value: Double?, range: ClosedRange<CGFloat>, identity: CGFloat) -> CGFloat {
+        guard let value else { return identity }
+        return AnnotationShadowAdjustments.clamp(CGFloat(value), to: range, identity: identity)
+    }
+
+    /// A missing or unreadable offset is no offset; others clamp to the slider range.
+    private static func imageOffset(_ value: Double?) -> CGFloat {
+        guard let value, value.isFinite else { return 0 }
+        let range = AnnotationBackgroundSettings.imageOffsetRange
+        return min(max(CGFloat(value), range.lowerBound), range.upperBound)
     }
 }
 

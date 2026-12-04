@@ -14,14 +14,20 @@ nonisolated struct AnnotationScreenshotFrameGeometry {
     let imageCornerRadii: PerCornerRadii
     let cardCornerRadii: PerCornerRadii
     let borderWidth: CGFloat
+    /// The device frame drawn instead of the border, in this geometry's space.
+    let deviceFrame: AnnotationDeviceFrameGeometry?
 
+    /// `multipliers` come from the layout the rects were taken from
+    /// (`AnnotationBackgroundLayout.cornerRadiusMultipliers(for:)`).
     init(
         imageRect: CGRect,
         cardRect: CGRect,
-        settings: AnnotationBackgroundSettings
+        settings: AnnotationBackgroundSettings,
+        cornerMultipliers multipliers: AnnotationCornerMultipliers
     ) {
         self.imageRect = imageRect
         self.cardRect = cardRect
+        deviceFrame = nil
 
         let horizontalInset = max(0, (cardRect.width - imageRect.width) / 2)
         let verticalInset = max(0, (cardRect.height - imageRect.height) / 2)
@@ -29,10 +35,11 @@ nonisolated struct AnnotationScreenshotFrameGeometry {
             ? min(horizontalInset, verticalInset)
             : 0
 
-        let baseImageRadius = settings.requiresCanvasLayout
+        // Fill makes the screenshot the whole canvas, so rounding it would
+        // uncover the canvas corners it is meant to cover.
+        let baseImageRadius = settings.requiresCanvasLayout && settings.fixedCanvasSize?.scaling != .fill
             ? max(0, settings.cornerRadius) * min(imageRect.width, imageRect.height)
             : 0
-        let multipliers = settings.effectiveCanvasAlignment.cornerRadiusMultipliers
         imageCornerRadii = PerCornerRadii(
             topLeft: baseImageRadius * multipliers.topLeft,
             topRight: baseImageRadius * multipliers.topRight,
@@ -77,5 +84,36 @@ nonisolated struct AnnotationScreenshotFrameGeometry {
             in: rect.insetBy(dx: -outset, dy: -outset),
             radii: radii.outset(by: outset)
         )
+    }
+}
+
+extension AnnotationScreenshotFrameGeometry {
+    /// The live canvas's geometry, in view points. With a device frame the
+    /// screenshot clip and the card come from the frame, scaled from the
+    /// screenshot's own metrics so the canvas matches the export at any zoom.
+    static func forCanvas(
+        imageRect: CGRect,
+        contentSize: CGSize,
+        cardRect: CGRect,
+        settings: AnnotationBackgroundSettings,
+        cornerMultipliers: AnnotationCornerMultipliers
+    ) -> AnnotationScreenshotFrameGeometry {
+        guard let metrics = settings.deviceFrameMetrics(for: contentSize), imageRect.width > 0 else {
+            return AnnotationScreenshotFrameGeometry(imageRect: imageRect, cardRect: cardRect, settings: settings,
+                                                     cornerMultipliers: cornerMultipliers)
+        }
+        return AnnotationScreenshotFrameGeometry(deviceFrame: AnnotationDeviceFrameGeometry(
+            metrics: metrics.scaled(by: imageRect.width / contentSize.width), screenRect: imageRect))
+    }
+
+    init(deviceFrame: AnnotationDeviceFrameGeometry) {
+        imageRect = deviceFrame.screenRect
+        cardRect = deviceFrame.frameRect
+        let radii = deviceFrame.screenRadii
+        imageCornerRadii = PerCornerRadii(topLeft: radii.top, topRight: radii.top,
+                                          bottomLeft: radii.bottom, bottomRight: radii.bottom)
+        cardCornerRadii = PerCornerRadii(topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0)
+        borderWidth = 0
+        self.deviceFrame = deviceFrame
     }
 }

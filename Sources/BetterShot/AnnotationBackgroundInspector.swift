@@ -25,6 +25,7 @@ struct AnnotationBackgroundInspector: View {
     @Bindable var wallpaperStore: AnnotationWallpaperStore
     let onEditorAction: () -> Void
     let onPickWallpaper: () -> Void
+    var onNoiseEditingChanged: (Bool) -> Void = { _ in }
 
     private let swatchColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 8)
     @State private var selectedFillLibrary = AnnotationBackgroundFillLibrary.color
@@ -61,6 +62,8 @@ struct AnnotationBackgroundInspector: View {
 
             selectedFillPicker
                 .transition(.opacity)
+
+            AnnotationBackgroundNoiseControl(settings: $settings, onEditingChanged: onNoiseEditingChanged)
 
             innerDivider
 
@@ -109,6 +112,8 @@ struct AnnotationBackgroundInspector: View {
                             .minimumScaleFactor(0.8)
                     }
                 )
+
+                shadowAdjustmentControls
             }
             .opacity(settings.shadow > 0 ? 1 : 0.45)
 
@@ -129,6 +134,51 @@ struct AnnotationBackgroundInspector: View {
         .onChange(of: settings.style) { _, style in
             syncFillLibrary(with: style)
         }
+    }
+
+    /// Blur, X/Y offset, and opacity on top of the chosen style. The group
+    /// above already dims when Shadow is 0%, so these dim themselves only when
+    /// a shadow is set but there is no canvas to cast it on.
+    private var shadowAdjustmentControls: some View {
+        let hasCanvas = settings.requiresCanvasLayout
+        let isAdjustable = hasCanvas && settings.shadow > 0
+        return VStack(alignment: .leading, spacing: InspectorMetrics.rowSpacing) {
+            InspectorSlider(
+                "Shadow blur",
+                value: $settings.shadowAdjustments.blur,
+                range: AnnotationShadowAdjustments.blurRange,
+                format: .percent()
+            )
+
+            InspectorSlider(
+                "Shadow X",
+                value: $settings.shadowAdjustments.offsetX,
+                range: AnnotationShadowAdjustments.offsetRange,
+                format: .percent(signed: true)
+            )
+
+            InspectorSlider(
+                "Shadow Y",
+                value: $settings.shadowAdjustments.offsetY,
+                range: AnnotationShadowAdjustments.offsetRange,
+                format: .percent(signed: true)
+            )
+
+            InspectorSlider(
+                "Shadow opacity",
+                value: $settings.shadowAdjustments.opacity,
+                range: AnnotationShadowAdjustments.opacityRange,
+                format: .percent()
+            )
+        }
+        .padding(.top, InspectorMetrics.rowSpacing - InspectorMetrics.groupLabelSpacing)
+        .disabled(!isAdjustable)
+        .opacity(hasCanvas || settings.shadow == 0 ? 1 : 0.45)
+        .help(
+            !hasCanvas ? "Add a background to adjust the shadow"
+                : settings.shadow == 0 ? "Raise Shadow above 0% to adjust it"
+                : "Soften, move, or darken the shadow on top of its style"
+        )
     }
 
     private var innerDivider: some View {

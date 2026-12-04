@@ -11,35 +11,73 @@ import SwiftUI
 
 struct AnnotationBackgroundSettings: Equatable {
     var style: AnnotationBackgroundStyle = .none
+    /// Film grain over the fill, from 0 (off) to 1. Drawn only with a background.
+    var noise: CGFloat = 0
     var padding: CGFloat = 0.08
     var cornerRadius: CGFloat = 0.018
     var shadow: CGFloat = 0.36
     var shadowStyle: AnnotationShadowStyle = .soft
+    var shadowAdjustments = AnnotationShadowAdjustments()
     var border = AnnotationScreenshotBorderSettings()
     var aspectRatio: AnnotationBackgroundAspectRatio = .auto
+    var fixedCanvasSize: AnnotationCanvasSize?
     var alignment: AnnotationBackgroundAlignment = .center
+    var imageOffset = CGPoint.zero
     var customWallpaper: AnnotationCustomWallpaper?
     var camera = AnnotationCameraSettings()
     var progressiveBlur = AnnotationProgressiveBlurSettings()
     var watermark = AnnotationWatermarkSettings()
+    /// Chrome drawn around the screenshot (#7), chosen in the Device Frame section (#8).
+    var deviceFrame: AnnotationDeviceFrame = .none
+    /// The MacBook display's padding and fill (#8); kept for other frames.
+    var deviceFrameDisplay = AnnotationDeviceFrameDisplay()
+
+    nonisolated static let noiseRange: ClosedRange<CGFloat> = 0...1
 
     var isEnabled: Bool {
         style != .none
     }
 
-    /// Camera transforms and scene blur need a stage even without an explicit
-    /// background so their pixels have transparent breathing room instead of
-    /// being cropped to the original screenshot bounds.
+    /// Camera transforms and scene blur need a stage even without an explicit background so their
+    /// pixels have transparent breathing room instead of being cropped to the original screenshot bounds.
     var usesCanvasLayout: Bool {
-        isEnabled
+        isEnabled || fixedCanvasSize != nil
             || camera.hasEffect
             || (progressiveBlur.isActive && progressiveBlur.edgeMode == .bleed)
     }
 
-    /// An outer screenshot border needs a canvas large enough to preserve the
-    /// ring even when no fill, camera transform, or scene blur is active.
+    /// An outer screenshot border or a device frame needs a canvas large enough
+    /// to hold it even when no fill, camera transform, or scene blur is active.
     var requiresCanvasLayout: Bool {
-        usesCanvasLayout || border.isVisible
+        usesCanvasLayout || border.isVisible || effectiveDeviceFrame.isVisible
+    }
+
+    /// Fill makes the screenshot itself cover a fixed canvas, so like the
+    /// border it draws no frame. A frame replaces the border.
+    nonisolated var effectiveDeviceFrame: AnnotationDeviceFrame {
+        fixedCanvasSize?.scaling == .fill ? .none : deviceFrame
+    }
+
+    /// The frame's parts around a screenshot of `contentSize` pixels, or
+    /// `nil` when no frame is drawn.
+    nonisolated func deviceFrameMetrics(for contentSize: CGSize) -> AnnotationDeviceFrameMetrics? {
+        AnnotationDeviceFrameMetrics(kind: effectiveDeviceFrame, contentSize: contentSize,
+                                     displayPadding: deviceFrameDisplay.padding)
+    }
+
+    /// The MacBook display shows the canvas background, when there is one.
+    nonisolated var showsBackgroundInDisplay: Bool {
+        if case .none = style { return false }
+        return effectiveDeviceFrame == .macBook && deviceFrameDisplay.reusesBackground
+    }
+
+    /// The frame and its display options, as one undo value.
+    var deviceFrameSelection: AnnotationDeviceFrameSelection {
+        get { AnnotationDeviceFrameSelection(kind: deviceFrame, display: deviceFrameDisplay) }
+        set {
+            deviceFrame = newValue.kind
+            deviceFrameDisplay = newValue.display
+        }
     }
 
     /// Once the card leaves the flat plane, "stuck" edges no longer describe
@@ -49,11 +87,12 @@ struct AnnotationBackgroundSettings: Equatable {
     }
 
     var hasRenderableContent: Bool {
-        isEnabled
+        isEnabled || fixedCanvasSize != nil
             || camera.hasEffect
             || progressiveBlur.isActive
             || border.isVisible
             || watermark.isVisible
+            || effectiveDeviceFrame.isVisible
     }
 }
 
@@ -561,7 +600,6 @@ extension BeautifierConfig {
         return settings
     }
 }
-
 
 extension AnnotationBackgroundStyle {
     var captureBackgroundStyle: BackgroundStyle {

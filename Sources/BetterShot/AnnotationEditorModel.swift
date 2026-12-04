@@ -37,6 +37,13 @@ final class AnnotationEditorModel {
     var isPreviewDownscaled = false
     var imageSize: CGSize = .zero
 
+    // MARK: Two-image layout (#9)
+    /// The second image beside or below the screenshot, and how they are arranged.
+    /// Change it through the comparison commands, which load image 2 and record undo.
+    var comparison: EditorComparison?
+    /// Image 2's preview and size, and why the last choice failed.
+    var secondImagePreview = AnnotationSecondImagePreview()
+
     var selectedTool: AnnotationTool = .rectangle
     var selectedSwatch: AnnotationSwatch = .red
     var strokeWidth: CGFloat = 4
@@ -86,25 +93,26 @@ final class AnnotationEditorModel {
 
     /// A full snapshot of the editor's image state, captured before a crop, rotation, or flip so
     /// the operation can be undone/redone.
-    private struct ImageSnapshot {
+    struct ImageSnapshot {
         var baseImageURL: URL?
         var imageSize: CGSize
         var history: AnnoEditor.HistorySnapshot
         var imageRevision: UUID
     }
 
-    private var imageUndoStack: [ImageSnapshot] = []
-    private var imageRedoStack: [ImageSnapshot] = []
+    var imageUndoStack: [ImageSnapshot] = []
+    var imageRedoStack: [ImageSnapshot] = []
+    var editHistory = AnnotationEditorHistory()
     private var ownedImageURLs: Set<URL> = []
 
     /// Smallest crop dimension, in normalized units, derived from a pixel floor.
     private let minimumCropPixels: CGFloat = 24
 
     /// Longest-edge cap (in pixels) for the downscaled editing preview.
-    private let previewImageMaxPixelSize: CGFloat = 2880
+    let previewImageMaxPixelSize: CGFloat = 2880
 
     init() {
-        engine.onNewEdit = { [weak self] in self?.imageRedoStack.removeAll() }
+        engine.onNewEdit = { [weak self] in self?.recordShapeStep() }
         engine.onChange = { [weak self] in
             self?.revision &+= 1
         }
@@ -191,6 +199,8 @@ final class AnnotationEditorModel {
         previewImage = makePreviewImage(from: renderSourceURL)
         previewCGImage = previewImage?.cgImage(forProposedRect: nil, context: nil, hints: nil)
 
+        loadComparison(document?.comparison)
+
         engine.viewport = AnnoViewport(imageFrame: .zero, imageSize: imageSize)
         engine.replaceDocument(
             shapes: document?.shapes ?? [],
@@ -201,8 +211,7 @@ final class AnnotationEditorModel {
         isCropping = false
         cropRect = CGRect(x: 0, y: 0, width: 1, height: 1)
         cropAspect = .freeform
-        imageUndoStack = []
-        imageRedoStack = []
+        resetEditHistory()
         RedactionImageProcessor.removeAllCachedPreviewImages()
         errorMessage = nil
         smartRedactionMessage = nil
@@ -238,17 +247,14 @@ final class AnnotationEditorModel {
         var shapes: [AnnoShape]
         var bindings: [ArrowBinding]
         var background: StoredBackground
+        var comparison: EditorComparison?
     }
 
     private var savedSnapshot: EditSnapshot?
 
     private func currentSnapshot() -> EditSnapshot {
-        EditSnapshot(
-            imageRevision: imageRevision,
-            shapes: shapes,
-            bindings: bindings,
-            background: StoredBackground(backgroundSettings)
-        )
+        EditSnapshot(imageRevision: imageRevision, shapes: shapes, bindings: bindings,
+                     background: StoredBackground(backgroundSettings), comparison: comparison)
     }
 
     /// Whether closing now would throw work away. The baseline is taken at the
@@ -415,29 +421,29 @@ final class AnnotationEditorModel {
     }
 
     var canUndo: Bool {
-        !isCropping && (engine.canUndo || !imageUndoStack.isEmpty)
+        !isCropping && editHistory.canUndo
     }
 
     var canRedo: Bool {
-        !isCropping && (engine.canRedo || !imageRedoStack.isEmpty)
+        !isCropping && editHistory.canRedo
     }
 
     func undo() {
         guard !isCropping else { return }
-        if engine.canUndo {
-            engine.undo()
-            return
+        while let step = editHistory.popUndo() {
+            if revert(step) {
+                return
+            }
         }
-        undoImageChange()
     }
 
     func redo() {
         guard !isCropping else { return }
-        if engine.canRedo {
-            engine.redo()
-            return
+        while let step = editHistory.popRedo() {
+            if reapply(step) {
+                return
+            }
         }
-        redoImageChange()
     }
 
     // MARK: - Smart redaction
@@ -600,7 +606,7 @@ extension AnnotationEditorModel {
         engine.viewport = AnnoViewport(imageFrame: engine.viewport.imageFrame, imageSize: imageSize)
         engine.replaceDocument(shapes: shapes, bindings: engine.document.bindings)
         imageUndoStack.append(undo)
-        imageRedoStack.removeAll()
+        recordImageStep()
         RedactionImageProcessor.removeAllCachedPreviewImages()
         resetZoom()
         errorMessage = nil
@@ -756,7 +762,7 @@ extension AnnotationEditorModel {
         }
     }
 
-    private func undoImageChange() {
+    func undoImageChange() {
         guard let previous = imageUndoStack.last else { return }
         guard let current = currentImageSnapshot() else {
             errorMessage = "Unable to preserve the image for redo. Try again."
@@ -767,7 +773,7 @@ extension AnnotationEditorModel {
         restore(previous)
     }
 
-    private func redoImageChange() {
+    func redoImageChange() {
         guard let next = imageRedoStack.last else { return }
         guard let current = currentImageSnapshot() else {
             errorMessage = "Unable to preserve the image for undo. Try again."
@@ -797,7 +803,7 @@ extension AnnotationEditorModel {
 
     /// Image history must never point at a History display URL, because annotation commits can
     /// replace that file while this editor stays open.
-    private func stableImageSnapshotURL(for url: URL) -> URL? {
+    func stableImageSnapshotURL(for url: URL) -> URL? {
         if ownedImageURLs.contains(url) { return url }
 
         let destinationURL = ScreenshotFileNaming.scratchURL("ImageSnapshot", extension: url.pathExtension)

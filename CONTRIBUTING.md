@@ -263,6 +263,213 @@ fixed pointer regions (50% by 70% of the zoomed view) instead of raw samples.
 Instant cues snap within 0.1 seconds of their boundaries. `checkZoomCamera`
 in the export integration run covers these rules against production code.
 
+The image editor's canvas comes from `AnnotationBackgroundLayout.make`, which the
+canvas, zoom, settled scene preview, and export all use. An aspect ratio grows the
+canvas around the native-size screenshot. A fixed size (`AnnotationCanvasSize`, with
+the App Store table in `AnnotationCanvasSizePreset`) makes the canvas exactly that many
+pixels (1 to 8192 per side) and resamples the card by the layout's `contentScale`: Fit
+stays inside the padding, and Fill covers the canvas with the screenshot alone, ignores
+padding, and drops the border (`screenshotBorderThickness` is 0) and corner rounding.
+Custom Size rejects typed sides outside that range (`AnnotationCanvasSize.parse`) rather
+than clamping them. `StoredBackground`
+keeps it in the optional `canvasWidth`, `canvasHeight`, and `canvasScaling` fields, which
+are omitted when no size is set, so older documents and their export cache keys are
+unchanged. Saved background presets share `StoredBackground`, so a preset carries its
+fixed size like its `aspectRatio`, and applying a preset saved without one clears it. [AnnotationCanvasSizeCheck.swift](Tests/AnnotationCanvasSizeCheck.swift) keeps
+the earlier ratio layout as an oracle, and
+[CanvasSizeIntegration.swift](Tests/CanvasSizeIntegration.swift) checks exported pixel
+sizes through the production renderer.
+
+Batch resize (`BatchResizeEngine`) renders several images at one fixed size through
+`AnnotationRenderer.render` with only the chosen background
+(`BatchResizeEngine.settings(background:)`: no padding, corners, or shadow), one image
+at a time, as lossless PNGs. Each copy is named
+`ScreenshotFileNaming.resizedFileName` (`shot-1280x800.png`) and made unique through
+`uniqueURL` against existing files, earlier copies in the batch, and every source, so
+a batch never overwrites a file or writes to a source. One result per image keeps a
+failure from stopping the rest. [BatchResizeCheck.swift](Tests/BatchResizeCheck.swift)
+covers names, collisions, and failures with a stand-in renderer, and
+[BatchResizeIntegration.swift](Tests/BatchResizeIntegration.swift) checks the
+production pixels.
+
+The Batch Resize window (`BatchResizeWindowController`, opened from Batch Resize in the
+menu bar or from the Media Gallery's Batch Resize toolbar button and context menu;
+`open(sources:on:)` adds images, and while a batch runs they wait in the store's
+`queued` list for the next draft; added after a batch finishes, they start a new draft of
+their own) keeps one `BatchResizeStore` for the app session, so a
+finished batch is still shown when the window reopens. The store holds a `BatchSession`:
+`editing(BatchDraft)`, `running(BatchRun)`, or `finished(BatchOutcome)`, each with only
+its own actions; Retry takes `BatchRetryItem`s, which only a finished batch makes, for its
+failed and cancelled images, so a written copy is never rendered twice. Previews
+(`BatchResizePreviewRenderer`) decode like the export, ignoring EXIF orientation, and
+compose the same settings on a canvas scaled to fit 640 pixels. They are display-only:
+Start always renders the original files. The engine runs off the main thread. Cancel, and
+closing the window, set a lock-protected flag that the `isCancelled` closure of
+`BatchResizeEngine.run(sources:target:background:outputDirectory:isCancelled:progress:)`
+reads before each image, so the image in progress finishes and the rest fail with
+`BatchResizeEngine.cancelledMessage`, which the window shows as Cancelled; any other
+failure stays a failure. Size, background, and folder are not saved: the folder starts at
+the screenshot folder and choosing another never changes that setting.
+[BatchResizeSessionCheck.swift](Tests/BatchResizeSessionCheck.swift) covers the phases, and
+[BatchResizeWindowIntegration.swift](Tests/BatchResizeWindowIntegration.swift) drives the
+store and the production engine.
+
+The image offset (`AnnotationBackgroundSettings.imageOffset`) moves the card after
+alignment places it, inside the same layout. On each axis -1 reaches the left or top canvas
+edge, +1 the right or bottom edge, 0 keeps the aligned position, and values between move in
+proportion. The canvas size never changes, the card stays inside the canvas, and on a Fill
+canvas the offset pans which part of the screenshot shows. It is
+gated like alignment (`effectiveImageOffset` is zero under camera effects or without a
+canvas), and a corner the alignment squares stays square only while the card still touches
+that edge. `StoredBackground` keeps it in the optional `imageOffsetX`/`imageOffsetY` fields,
+omitted at zero, so a preset carries its offset like its alignment. Offset, noise, and device
+frame edits are the image editor's only undoable background settings: `AnnotationEditorHistory`
+journals shape, image, offset, noise, and frame steps so undo walks them in order, and a slider
+drag is one step.
+[ImageOffsetCheck.swift](Tests/ImageOffsetCheck.swift) compares zero-offset layouts with
+the alignment-only layout, and [ImageOffsetIntegration.swift](Tests/ImageOffsetIntegration.swift)
+checks exported placement, previews, the sidecar, and undo order.
+
+Manual shadow controls (`AnnotationBackgroundSettings.shadowAdjustments`) act on the
+shadow a style resolves, in `AnnotationShadowStyle.layer(strength:referenceEdge:adjustments:)`,
+the one resolver the exporter, the settled scene preview, and the live canvas backdrop share.
+Blur multiplies the style's radius (0–300%) without changing its drop, Shadow X and Shadow Y
+add an offset of up to ±25% of the card's shorter edge (+X right, +Y down, so offsets follow
+the capture size), and opacity multiplies the style's alpha (0–200%). Core Graphics offsets
+shadows in its y-up base space, so the exporter negates Y while SwiftUI uses it as is. The
+identity values (100%, 0%, 0%, 100%) return the style's shadow unchanged, and
+`StoredBackground` keeps them in the optional `shadowBlur`, `shadowOffsetX`,
+`shadowOffsetY`, and `shadowOpacity` fields, omitted at identity, so older documents,
+presets, and their export cache keys are unchanged; stored values clamp to the slider ranges.
+Like the other background settings except the image offset, noise, and device frame, they are not
+undo steps.
+[ShadowControlsCheck.swift](Tests/ShadowControlsCheck.swift) compares identity layers with
+the earlier formula, and [ShadowIntegration.swift](Tests/ShadowIntegration.swift) checks
+shadow pixels in exports and both previews, and the sidecar keys.
+
+Background noise (`AnnotationBackgroundSettings.noise`, 0–100%) is film grain over the fill,
+drawn only when a background style is set and never over the screenshot. `AnnotationBackgroundNoise`
+builds one grain tile per canvas proportion: square cells, 720 across the canvas's shorter edge
+(the long edge capped at 4096 cells), each a uniform value from a hash of its column and row, so
+the grain is deterministic and does not drift between renders. The exporter and the settled scene
+preview draw it through `AnnotationBackgroundRenderer.drawFill`, and the live canvas stretches
+the same tile over `AnnotationBackgroundStageFill`, so all three show the same grain at their own
+scale; the amount is the tile's opacity, and 0 draws nothing. `StoredBackground` keeps it in the
+optional `noise` field, omitted at zero, so older documents, presets, and their export cache keys
+are unchanged; stored values clamp to 0–1. Noise edits are undo steps journaled with the image
+offset, one per slider drag. [BackgroundNoiseCheck.swift](Tests/BackgroundNoiseCheck.swift) checks
+the grid, cell statistics, the tile, and history order, and
+[BackgroundNoiseIntegration.swift](Tests/BackgroundNoiseIntegration.swift) compares export,
+settled-preview, and live-canvas grain, the sidecar, and undo.
+
+Device frames (`AnnotationBackgroundSettings.deviceFrame`: iPhone, MacBook, or Terminal
+window) are vector chrome around the screenshot, which keeps its native size and pixels: the
+frame hugs it instead of cropping or resampling it into a fixed device shape.
+`AnnotationDeviceFrameMetrics` sizes every part as a share of one length (the screenshot's
+longer edge, capped at twice its shorter edge), never rounded, so a downscaled preview gets the
+same frame in proportion. The layout grows the card by the frame's per-edge insets (rounded up to
+whole pixels on ratio canvases, so the exporter can snap the screenshot to whole pixels wherever
+the card sits, edge-stuck or offset included; exact on fixed canvases). A frame replaces the
+border and the Corners radius (the frame owns the screen corners), and Fill draws no frame, as
+it draws no border. `AnnotationDeviceFrameRenderer` draws the chrome in two layers, the body
+under the screenshot and the iPhone's Dynamic Island over it (under annotations; on the left
+edge for a landscape screenshot), in a
+top-left-origin context: the exporter flips its bitmap into one and draws inside the camera
+foreground, so the chrome tilts with the card, and the live canvas runs the same routine
+through a SwiftUI `Canvas` (`AnnotationDeviceFrameViews.swift`). The card shadow is cast from
+the frame's silhouette in both. `AnnotationRenderer`'s PNG cache key also adds the frame
+name (nothing without a frame); with no frame every layout, render, and the PNG copy fast path
+are unchanged.
+[DeviceFrameCheck.swift](Tests/DeviceFrameCheck.swift) checks metrics, part placement,
+exact scaling, 1x/3x rendering, and layouts, and
+[DeviceFrameIntegration.swift](Tests/DeviceFrameIntegration.swift) checks exported pixels,
+composition with background, padding, shadow, and camera, both previews, the editor canvas,
+and the cache key.
+
+The image editor's Device Frame section (`AnnotationDeviceFrameInspector.swift`) picks None,
+iPhone, MacBook, or Terminal. The MacBook adds `AnnotationDeviceFrameDisplay`: Display Padding
+(0–20% of the frame's unit length) opens room on every side of the screenshot inside the lid,
+which `AnnotationDeviceFrameMetrics.display` adds to each inset, so layouts, whole-pixel
+snapping, and both previews follow it and the screenshot never moves within its own pixels.
+`AnnotationDeviceFrameGeometry.displayRect` is the lid's opening; the screenshot clip stays
+concentric with it. The opening is the screen's black, or, with Use background in display and a
+background set, the canvas fill fitted to the opening (`drawDisplayBackground`, the export's
+`drawFill` run in a top-left context by both the exporter and the live `Canvas`). Padding 0 is
+exactly the #7 frame. `StoredBackground` keeps the choice in the optional `deviceFrame`,
+`displayPadding`, and `displayReusesBackground` fields, each omitted at its default; an unknown
+frame loads as none and padding clamps. Presets carry the frame; MacBook options under another
+frame never make a preset look edited. Every edit goes through
+`AnnotationEditorModel.updateBackgroundSettings`, so a pick, the toggle, and the section's
+clear button are one undo step each and a padding drag is one step.
+[DeviceFramePickerCheck.swift](Tests/DeviceFramePickerCheck.swift) checks padded metrics,
+geometry, layouts, and the journal, and
+[DeviceFramePickerIntegration.swift](Tests/DeviceFramePickerIntegration.swift) checks exported
+pixels, both previews, the sidecar, presets, and undo.
+
+Two-image layouts (#9) put a second image beside (Side by Side) or below (Stacked) the
+screenshot on one background. The types live in `AnnotationComparison.swift`:
+`ComparisonGeometry` (orientation, split 20–80%, gap 0–20%, swapped) clamps in its only
+initializer, which the inspector, undo, and decoding all go through, and changes only through
+value-returning transitions; image 2 is `SecondImageState`, either a `StagedSecondImage` (the
+file chosen in the editor, never written to History or the save folder) or a
+`CommittedSecondImage`, the companion file `<file>.second.png` beside the History image (the
+whole display name, as for the sidecar, so `Foo.png` and `Foo.jpg` never share one).
+`ScreenshotHistoryStore.commitAnnotations` writes the companion (PNG bytes as they are, other
+formats re-encoded as PNG) before anything else and is the only place a staged image becomes a
+committed one, so a picked path never reaches the sidecar. `removeAnnotations`, `delete`, and
+`MediaGalleryItem.localFiles` (History files only) remove it; a commit without a comparison
+removes it too. The sidecar keeps the optional `comparison` key on `AnnotationDocument`
+(omitted without one; version stays 2; nothing is added to `StoredBackground`, which presets and
+Default Look share); a comparison without image 2 does not decode and is dropped on its own,
+and a decoded companion name resolves only to its own display image's `<file>.second.png`.
+`AnnotationBackgroundLayout.make(contentSize:settings:comparison:)`
+(`AnnotationBackgroundLayout+Comparison.swift`) builds one composition card that the canvas pads,
+aligns, and offsets like a single screenshot: along the split the slots follow the split ratio,
+with the screenshot at its native size on ratio canvases (`imageRect` stays the screenshot's,
+so annotations, crop, and hit-testing follow its slot under Swap), image 2 fills its slot's
+length at its own aspect ratio, the gap is a share of the two slots' length, and both images
+land on whole pixels, edges included, on ratio and fixed-size canvases alike (a scaled image keeps
+its shape to within a pixel). A ratio canvas that would pass `comparisonPixelBudget` (the
+largest fixed-size canvas, 8192 x 8192 pixels) or 16384 pixels on a side, as a 20% split beside
+a large image 2 can, scales down as a whole (`contentScale` below 1), so the preview, the
+settled preview, and the export keep one shape. Only image 2's aspect ratio matters, so its preview lays out like the file.
+Swap reverses the slot order; the screenshot stays the base image. Switching orientation changes
+geometry only. While a comparison is shown, `resolved(forComparison:)` hides the device frame
+and turns Fill into Fit (the stored settings keep both); each photo gets its own border,
+corners, and shadow (both shadows go down before either photo), the camera turns the pair as
+one card, scene blur covers it, and Screenshot progressive blur stays on the screenshot. Image 2
+is always read through `AnnotationSecondImageDecoder`, which applies its EXIF orientation, so its
+size, the editor preview (either preview resolution), the export, and the companion file (stored
+upright) agree on a phone photo. The
+export (`AnnotationRenderer.render`) decodes image 2 at full resolution from its file and
+`AnnotationBackgroundRenderer+Comparison.swift` draws it, the live canvas (`AnnotationCanvas+Comparison.swift`) and settled preview draw
+the same layout scaled, and the PNG cache key adds the geometry and image 2's bytes (nothing
+without a comparison). The Second Image section (`AnnotationComparisonInspector.swift`) holds
+Side by Side, Stacked, Choose Image…, and Gallery… without image 2, and the orientation, Split
+and Gap sliders, Swap, Replace…, the gallery button, and Remove with it; each change is one undo
+step and a slider drag is one step. Image 2 sources (#10) all stage through
+`AnnotationEditorModel+Comparison.swift`: Choose Image… and gallery picks read the file in
+place; a drop on the section or the editor canvas (`secondImageDropDestination`, ignored while
+cropping) takes the first image file and stages a private copy (`stableImageSnapshotURL`,
+removed on load or close), so a temporary or moved file still saves. A drop that cannot be read
+names the file in the section and in the canvas's inline error bar (`canvasErrorMessage`) and is
+announced to VoiceOver, because the section may be closed or the inspector hidden. Side by Side and Stacked
+call `startComparison`, which pre-fills image 2 from the newest screenshot in
+`HistoryStore.records` other than the open capture (its display, base, raw, beautified, and
+edited files and each one's `.second.png` companion are excluded, and the file must exist) in one
+undo step; with no such capture it installs nothing and the section opens the file picker in
+that orientation. Pre-fill never runs on section expansion. The gallery popover
+(`AnnotationComparisonGalleryPicker.swift`) lists `MediaGalleryItem.collect` screenshots with
+the same exclusions; the pure filtering lives in `ComparisonImageSources.swift`. Before a commit replaces or removes the
+companion, `detachCommittedSecondImageSteps` points older undo steps at a private copy.
+[ImageComparisonCheck.swift](Tests/ImageComparisonCheck.swift) checks clamping, decoding, the
+sidecar rules, slot geometry, undo steps, and the image 2 source filters, and
+[ImageComparisonIntegration.swift](Tests/ImageComparisonIntegration.swift) checks exported
+pixels, both previews and the editor canvas, the cache key, frames and Fill, the companion
+file's lifecycle, reopening, old sidecars, and undo;
+[ImageComparisonSourcesIntegration.swift](Tests/ImageComparisonSourcesIntegration.swift) checks
+pre-fill, gallery picks, and drops.
+
 `GradientPreset.presets` in [BackgroundStyle.swift](Sources/Models/BackgroundStyle.swift)
 is the palette source. General > Default Look initializes new media; editing a
 saved project must not overwrite those defaults. No Background retains framing
@@ -279,6 +486,13 @@ Media Gallery treats local availability and cloud links independently: a shared
 item with a local source belongs in both locations. Preserve package-based
 resolution when recording exports move or disappear, native table sorting,
 single-click selection, double-click opening, and deletion confirmations.
+Multi-select (#13) lives in `MediaGallerySelection` (Foundation-only, checked by
+`Tests/MediaGallerySelectionCheck.swift`): in the icon view a plain click selects one
+item, Command-click toggles, and Shift-click selects the visible range from the anchor;
+the list view's `Table` selects natively and opens rows through its primary action.
+Batch Resize sends the selected screenshots with a local file (`batchResizeSource`) in
+display order to `BatchResizeWindowController.open(sources:on:)`; videos and cloud-only
+items are skipped.
 Gallery and Settings use resizable native navigation columns.
 
 `ShortcutRecorderField` uses a native search-field bezel, focus ring, and inline
@@ -417,6 +631,17 @@ a running signed dev app and invalidating its Screen Recording permission. Quit 
 app before rebuilding its `.build` bundle. Always use the runners; never substitute production
 credentials to make a test pass.
 
+Keep the Mac unlocked and awake while the integration checks run: a locked or
+sleeping console session stalls AppKit transitions and AVFoundation encoding.
+`Tests/run-exports.sh` fails at once if the session is locked, holds a
+`caffeinate` display assertion while it runs, prints each program's `TIME`,
+and kills any check program that runs longer than `BETTERSHOT_CHECK_TIMEOUT`
+seconds (default 600;
+`ExportIntegration`, the slowest, takes about 80), saving a stack sample to `.build/check-hangs` and
+failing with the session's lock state. Raise the limit on a slow machine. Inside
+`ExportIntegration`, generating the source movie fails with the same lock state
+when `AVAssetWriter` stops making progress.
+
 For a logic regression, add a small check against production code. Standalone
 checks are `Tests/*Check.swift`; an optional matching `.sources` file lists the
 production files to compile. For example, [FileNamingCheck.sources](Tests/FileNamingCheck.sources)
@@ -435,6 +660,15 @@ with `make test` when production code changes.
 | Live scroll capture, automatic page-end detection, and ordered pixels (requires existing Screen Recording and Accessibility permissions) | `BETTERSHOT_CHECK_SCROLL_CAPTURE=1 bash Tests/run-exports.sh` |
 | Interactive native window selection, pixels, staging, preview, and Escape (requires existing Screen Recording permission) | `BETTERSHOT_CHECK_WINDOW_CAPTURE=1 bash Tests/run-exports.sh` |
 | Screenshot Copy/Save and private storage | `BETTERSHOT_CHECK_SCREENSHOT_SAVING=1 bash Tests/run-exports.sh` |
+| Fixed image canvas sizes, Fit/Fill, preview proportions, and older saved backgrounds | `BETTERSHOT_CHECK_CANVAS_SIZES=1 bash Tests/run-exports.sh` |
+| Batch resize to App Store and custom sizes on a chosen background, per-image failures, output names, and untouched sources | `BETTERSHOT_CHECK_BATCH_RESIZE=1 bash Tests/run-exports.sh` |
+| The Batch Resize window: adding and removing images, previews against the export, progress and per-image results, Retry, Cancel and closing during a run, queued images, and the unchanged screenshot folder (also writes window snapshots to `.build/batch-window-snapshots`) | `BETTERSHOT_CHECK_BATCH_WINDOW=1 bash Tests/run-exports.sh` |
+| Image offset placement in exports and previews, saved offsets, and undo order (also writes inspector snapshots to `.build/image-offset-snapshots`) | `BETTERSHOT_CHECK_IMAGE_OFFSET=1 bash Tests/run-exports.sh` |
+| Manual shadow blur, offset, and opacity in exports and previews, and saved adjustments (also writes inspector snapshots to `.build/shadow-snapshots`) | `BETTERSHOT_CHECK_SHADOW=1 bash Tests/run-exports.sh` |
+| Background noise in exports and both previews, the saved amount, and undo order (also writes inspector snapshots to `.build/noise-snapshots`) | `BETTERSHOT_CHECK_NOISE=1 bash Tests/run-exports.sh` |
+| Device frames in exports, both previews, and the editor canvas, with background, padding, shadow, and camera (also writes renders to `.build/device-frame-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME=1 bash Tests/run-exports.sh` |
+| The device-frame picker: MacBook display padding and background in exports and both previews, the saved frame, presets, and undo order (also writes renders and inspector snapshots to `.build/device-frame-picker-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME_PICKER=1 bash Tests/run-exports.sh` |
+| Two-image layouts: side by side and stacked placement, split, gap and swap in exports, both previews, and the editor canvas, the cache key, the companion file, the sidecar, undo order, and image 2 from recent captures, the gallery, and drops (also writes renders, inspector, and gallery picker snapshots to `.build/image-comparison-snapshots`) | `BETTERSHOT_CHECK_COMPARISON=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |

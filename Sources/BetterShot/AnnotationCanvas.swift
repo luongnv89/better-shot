@@ -44,19 +44,16 @@ struct AnnotationCanvas: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let backgroundLayout = AnnotationBackgroundLayout.make(
-                contentSize: model.imageSize,
-                settings: model.backgroundSettings
-            )
+            let backgroundLayout = model.backgroundLayout
             let canvasFrame = model.displayCanvasFrame(in: proxy.size)
             let displayLayout = backgroundLayout.scaled(to: canvasFrame)
             let imageFrame = displayLayout.imageFrame
-            let boundaryFrame = model.backgroundSettings.usesCanvasLayout ? displayLayout.canvasFrame : imageFrame
+            let boundaryFrame = model.annotatesWholeCanvas ? displayLayout.canvasFrame : imageFrame
             let allowedBounds = model.annotationBounds(for: imageFrame, boundaryFrame: boundaryFrame)
-            let screenshotGeometry = AnnotationScreenshotFrameGeometry(
-                imageRect: imageFrame,
-                cardRect: displayLayout.cardFrame,
-                settings: model.backgroundSettings
+            let screenshotGeometry = AnnotationScreenshotFrameGeometry.forCanvas(
+                imageRect: imageFrame, contentSize: model.imageSize,
+                cardRect: displayLayout.primaryCardFrame, settings: model.renderBackgroundSettings,
+                cornerMultipliers: backgroundLayout.primaryCornerMultipliers(for: model.renderBackgroundSettings)
             )
             let clipCorners = swiftUICornerRadii(screenshotGeometry.imageCornerRadii)
             let effectiveCamera = model.isCropping || model.editingTextID != nil
@@ -64,7 +61,7 @@ struct AnnotationCanvas: View {
                 : model.backgroundSettings.camera
             let projection = AnnotationCameraGeometry.projection(
                 sourceRect: CGRect(origin: .zero, size: proxy.size),
-                imageRect: imageFrame,
+                imageRect: displayLayout.cameraPivotFrame,
                 canvasSize: displayLayout.canvasFrame.size,
                 settings: effectiveCamera
             )
@@ -83,12 +80,13 @@ struct AnnotationCanvas: View {
                 && model.backgroundSettings.progressiveBlur.edgeMode == .bleed
                 && !model.isCropping
                 && model.editingTextID == nil
-            let displayedImage = model.backgroundSettings.progressiveBlur.isActive
+            let photos = AnnotationCanvasPhotos(model: model, layout: backgroundLayout, display: displayLayout,
+                screenshot: model.backgroundSettings.progressiveBlur.isActive
                 && model.backgroundSettings.progressiveBlur.edgeMode == .clipped
                 && !model.isCropping
                 && progressivelyBlurredSourceID == ObjectIdentifier(image)
                 ? progressivelyBlurredImage ?? image
-                : image
+                : image)
             let sceneSettleKey = AnnotationSceneSettleKey(
                 sourceID: ObjectIdentifier(image),
                 shapes: model.shapes,
@@ -97,7 +95,8 @@ struct AnnotationCanvas: View {
                 isEligible: usesSceneBlur
                     && !hasActiveInteraction
                     && !model.isTransformingExistingAnnotation
-                    && model.selectionCount == 0
+                    && model.selectionCount == 0,
+                comparison: model.comparisonSettleKey
             )
 
             ZStack(alignment: .topLeading) {
@@ -109,9 +108,9 @@ struct AnnotationCanvas: View {
                     screenshotGeometry: screenshotGeometry,
                     allowedBounds: allowedBounds,
                     clipCorners: clipCorners,
-                    displayedImage: displayedImage,
+                    photos: photos,
                     projection: projection,
-                    clipsForegroundToCanvas: effectiveCamera.hasEffect || usesSceneBlur,
+                    clipsForegroundToCanvas: effectiveCamera.hasEffect || usesSceneBlur || model.clipsToFixedCanvas,
                     sceneBlurSettings: usesSceneBlur
                         ? model.backgroundSettings.progressiveBlur
                         : nil,
@@ -205,7 +204,7 @@ struct AnnotationCanvas: View {
         screenshotGeometry: AnnotationScreenshotFrameGeometry,
         allowedBounds: CGRect,
         clipCorners: RectangleCornerRadii,
-        displayedImage: NSImage,
+        photos: AnnotationCanvasPhotos,
         projection: AnnotationCameraProjection,
         clipsForegroundToCanvas: Bool,
         sceneBlurSettings: AnnotationProgressiveBlurSettings?,
@@ -226,7 +225,7 @@ struct AnnotationCanvas: View {
                     screenshotGeometry: screenshotGeometry,
                     allowedBounds: allowedBounds,
                     clipCorners: clipCorners,
-                    displayedImage: displayedImage,
+                    photos: photos,
                     projection: projection,
                     clipsForegroundToCanvas: true
                 )
@@ -240,7 +239,7 @@ struct AnnotationCanvas: View {
                         screenshotGeometry: screenshotGeometry,
                         allowedBounds: allowedBounds,
                         clipCorners: clipCorners,
-                        displayedImage: displayedImage,
+                        photos: photos,
                         projection: projection,
                         clipsForegroundToCanvas: true
                     )
@@ -284,7 +283,7 @@ struct AnnotationCanvas: View {
                 screenshotGeometry: screenshotGeometry,
                 allowedBounds: allowedBounds,
                 clipCorners: clipCorners,
-                displayedImage: displayedImage,
+                photos: photos,
                 projection: projection,
                 clipsForegroundToCanvas: clipsForegroundToCanvas
             )
@@ -299,13 +298,13 @@ struct AnnotationCanvas: View {
         screenshotGeometry: AnnotationScreenshotFrameGeometry,
         allowedBounds: CGRect,
         clipCorners: RectangleCornerRadii,
-        displayedImage: NSImage,
+        photos: AnnotationCanvasPhotos,
         projection: AnnotationCameraProjection,
         clipsForegroundToCanvas: Bool
     ) -> some View {
         ZStack(alignment: .topLeading) {
             if showsBackground {
-                AnnotationBackgroundStageFill(style: backgroundStyle)
+                AnnotationBackgroundStageFill(style: backgroundStyle, noise: model.backgroundSettings.noise)
                     .frame(width: canvasFrame.width, height: canvasFrame.height)
                     .position(x: canvasFrame.midX, y: canvasFrame.midY)
             }
@@ -315,7 +314,7 @@ struct AnnotationCanvas: View {
                 screenshotGeometry: screenshotGeometry,
                 allowedBounds: allowedBounds,
                 clipCorners: clipCorners,
-                displayedImage: displayedImage,
+                photos: photos,
                 projection: projection,
                 canvasFrame: canvasFrame,
                 clipsToCanvas: clipsForegroundToCanvas
@@ -329,7 +328,7 @@ struct AnnotationCanvas: View {
         screenshotGeometry: AnnotationScreenshotFrameGeometry,
         allowedBounds: CGRect,
         clipCorners: RectangleCornerRadii,
-        displayedImage: NSImage,
+        photos: AnnotationCanvasPhotos,
         projection: AnnotationCameraProjection,
         canvasFrame: CGRect,
         clipsToCanvas: Bool
@@ -339,7 +338,7 @@ struct AnnotationCanvas: View {
             screenshotGeometry: screenshotGeometry,
             allowedBounds: allowedBounds,
             clipCorners: clipCorners,
-            displayedImage: displayedImage
+            photos: photos
         )
         .projectionEffect(projection.swiftUITransform)
         .mask {
@@ -373,21 +372,18 @@ struct AnnotationCanvas: View {
         screenshotGeometry: AnnotationScreenshotFrameGeometry,
         allowedBounds: CGRect,
         clipCorners: RectangleCornerRadii,
-        displayedImage: NSImage
+        photos: AnnotationCanvasPhotos
     ) -> some View {
         let imageFrame = screenshotGeometry.imageRect
 
         return ZStack(alignment: .topLeading) {
-            screenshotFrameBacking(
-                geometry: screenshotGeometry,
-                imageCornerRadii: clipCorners
-            )
-
-            screenshot(
-                displayedImage,
-                imageFrame: imageFrame,
-                clipCorners: clipCorners
-            )
+            // Both shadows under both photos, in the export's order.
+            photoBackings(photos,
+                          screenshot: screenshotGeometry,
+                          imageCornerRadii: clipCorners)
+            secondPhotoImage(photos.second)
+            screenshot(photos.screenshot, imageFrame: imageFrame, clipCorners: clipCorners)
+            AnnotationDeviceFrameChrome(geometry: screenshotGeometry.deviceFrame, layer: .front)
 
             // One engine-drawn layer for every annotation: redactions under the spotlight,
             // then the spotlight, then the vector shapes and the selection chrome. Replaces the
@@ -412,7 +408,7 @@ struct AnnotationCanvas: View {
         .frame(width: viewportSize.width, height: viewportSize.height, alignment: .topLeading)
     }
 
-    private func screenshot(
+    func screenshot(
         _ displayedImage: NSImage,
         imageFrame: CGRect,
         clipCorners: RectangleCornerRadii
@@ -549,7 +545,8 @@ struct AnnotationCanvas: View {
             shapes: key.shapes,
             settings: key.settings,
             contentPixelWidth: key.contentPixelWidth,
-            colorSpace: colorSpace
+            colorSpace: colorSpace,
+            comparison: model.settledComparisonImage(for: key.comparison)
         ), !Task.isCancelled else {
             return
         }
@@ -569,21 +566,24 @@ struct AnnotationCanvas: View {
     }
 
     @ViewBuilder
-    private func screenshotFrameBacking(
+    func screenshotFrameBacking(
         geometry: AnnotationScreenshotFrameGeometry,
         imageCornerRadii: RectangleCornerRadii
     ) -> some View {
         let settings = model.backgroundSettings
         let castsShadow = settings.isEnabled || settings.camera.hasEffect
 
-        if settings.border.isVisible, geometry.borderWidth > 0 {
+        if let deviceFrame = geometry.deviceFrame {
+            AnnotationDeviceFrameBacking(geometry: deviceFrame, settings: settings, castsShadow: castsShadow)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if settings.border.isVisible, geometry.borderWidth > 0 {
             let cardCornerRadii = swiftUICornerRadii(geometry.cardCornerRadii)
             ZStack {
                 AnnotationCardShadowBackdrop(
                     cornerRadii: cardCornerRadii,
                     size: geometry.cardRect.size,
                     strength: castsShadow ? settings.shadow : 0,
-                    style: settings.shadowStyle
+                    style: settings.shadowStyle, adjustments: settings.shadowAdjustments
                 )
                 UnevenRoundedRectangle(cornerRadii: cardCornerRadii, style: .continuous)
                     .fill(settings.border.color.color.opacity(min(max(settings.border.opacity, 0), 1)))
@@ -595,13 +595,13 @@ struct AnnotationCanvas: View {
                 cornerRadii: imageCornerRadii,
                 size: geometry.imageRect.size,
                 strength: settings.shadow,
-                style: settings.shadowStyle
+                style: settings.shadowStyle, adjustments: settings.shadowAdjustments
             )
             .position(x: geometry.imageRect.midX, y: geometry.imageRect.midY)
         }
     }
 
-    private func swiftUICornerRadii(_ radii: PerCornerRadii) -> RectangleCornerRadii {
+    func swiftUICornerRadii(_ radii: PerCornerRadii) -> RectangleCornerRadii {
         RectangleCornerRadii(
             topLeading: radii.topLeft,
             bottomLeading: radii.bottomLeft,

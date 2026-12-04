@@ -49,11 +49,25 @@ subtitles and teleprompter speech tracking need macOS 26.
 - **Screenshots:** region, window, fullscreen, and scrolling capture, plus OCR and a color picker.
 - **Image editor:** arrows, shapes, text, numbered markers, highlights, blur, and pixelate.
   Crop, rotate, flip, and frame captures with backgrounds, padding, corners, and shadow.
+  Pick a Soft, Long, Glow, or Crisp shadow, then fine-tune its blur, X and Y offset, and opacity.
+  Size the canvas by aspect ratio, a macOS or iPhone App Store size, or an exact custom size,
+  and fit or fill the screenshot inside it. Place it with the 9-point alignment grid, then
+  nudge it anywhere on the canvas with Offset X and Offset Y. Add film grain to the background
+  with the Noise slider. Put the screenshot in an iPhone, MacBook, or Terminal frame; on the
+  MacBook, add display padding and show the background inside the display. Place a second
+  image beside the screenshot or below it on the same background: start Side by Side or
+  Stacked with your latest other capture, choose a file, pick a screenshot from the Media
+  Gallery, or drop an image on the editor. Then adjust the split and the gap, swap the two, or
+  replace or remove the second image; the layout and the second image are saved with your edit.
 - **Recording:** a display, window, or area, with system audio, microphone, camera, and a teleprompter.
 - **Video editor:** cuts, speed, zooms, captions, masks, camera layouts, cursor styles, and 3D shots.
   Export MP4 or MOV at 30 or 60 fps.
 - **Sharing:** copy, save, pin, or drag from the floating preview, browse everything in the
   Media Gallery, and share links through your own Cloudflare R2 bucket.
+- **Batch resize:** resize many images at once to a macOS or iPhone App Store size or a custom
+  size, on a color or gradient background, as PNG copies in a folder you choose. Select several
+  screenshots in the Media Gallery and send them to Batch Resize together. Compare each
+  original with its resized preview, step through them in a slideshow, and retry any that fail.
 
 Original captures and source recordings are never modified.
 

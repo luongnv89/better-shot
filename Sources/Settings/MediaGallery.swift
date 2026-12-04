@@ -23,6 +23,9 @@ struct MediaGalleryItem: Identifiable {
 
     var hasLocalFile: Bool { FileManager.default.fileExists(atPath: previewURL.path) }
 
+    /// The image Batch Resize receives (#13): a screenshot's displayed file. Videos and missing files have none.
+    var batchResizeSource: URL? { kind == .screenshot && hasLocalFile ? previewURL : nil }
+
     static func cloudLink(_ value: String?) -> URL? {
         guard let value, let url = URL(string: value),
               ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
@@ -94,8 +97,12 @@ struct MediaGalleryItem: Identifiable {
         if kind == .recording {
             return [RecordingSession.sessionDirectory(containing: url) ?? url]
         }
+        // Only History keeps a second image (#9); never reach for one beside an outside file.
+        let isHistoryFile = url.standardizedFileURL.path
+            .hasPrefix(ScreenshotHistoryStore.historyDirectory.standardizedFileURL.path)
         return [url, ScreenshotHistoryStore.editDocumentURL(for: url),
                 ScreenshotHistoryStore.baseImageURL(for: url), CaptureOrchestrator.baseImageURL(for: url)]
+            + (isHistoryFile ? [ScreenshotHistoryStore.secondImageURL(for: url)] : [])
     }
 
     static func filtered(_ items: [Self], kind: CaptureKind?, cloud: Bool, search: String) -> [Self] {
@@ -198,7 +205,7 @@ struct MediaGalleryContent: View {
     @State private var search = ""
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var sortOrder = [KeyPathComparator(\MediaGalleryItem.createdAt, order: .reverse)]
-    @State private var selection: String?
+    @State private var selection = MediaGallerySelection()
     @FocusState private var focusedItem: String?
     @State private var actionMessage: String?
 
@@ -243,9 +250,9 @@ struct MediaGalleryContent: View {
                             : "Try another name or media type."))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if listView {
-                    Table(visible, selection: $selection, sortOrder: $sortOrder) {
+                    Table(visible, selection: $selection.ids, sortOrder: $sortOrder) {
                         TableColumn("Name", value: \.title) { item in
-                            card(item)
+                            card(item, visible: visible)
                         }
                         .width(min: 160, ideal: 200, max: .infinity)
                         TableColumn("Date Created", value: \.createdAt) { item in
@@ -258,8 +265,12 @@ struct MediaGalleryContent: View {
                             .width(76)
                     }
                     .tableStyle(.inset(alternatesRowBackgrounds: true))
+                    .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
+                        guard let item = visible.first(where: { ids.contains($0.id) }) else { return }
+                        actionMessage = item.open(cloud: cloud)
+                    })
                     .onKeyPress(keys: [.return, .space]) { _ in
-                        guard let item = visible.first(where: { $0.id == selection }) else { return .ignored }
+                        guard let item = visible.first(where: { $0.id == selection.single }) else { return .ignored }
                         actionMessage = item.open(cloud: cloud)
                         return .handled
                     }
@@ -269,7 +280,7 @@ struct MediaGalleryContent: View {
                             ScrollView {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 16)], spacing: 24) {
                                     ForEach(visible) { item in
-                                        card(item)
+                                        card(item, visible: visible)
                                             .focusable()
                                             .focusEffectDisabled()
                                             .focused($focusedItem, equals: item.id)
@@ -280,7 +291,7 @@ struct MediaGalleryContent: View {
                             }
                             .onMoveCommand { direction in
                                 let columns = max(1, Int((geometry.size.width - 48 + 16) / 128))
-                                let index = visible.firstIndex { $0.id == selection } ?? 0
+                                let index = visible.firstIndex { $0.id == (selection.anchor ?? selection.single) } ?? 0
                                 let offset: Int
                                 switch direction {
                                 case .left: offset = -1
@@ -290,7 +301,7 @@ struct MediaGalleryContent: View {
                                 @unknown default: return
                                 }
                                 let target = visible[min(max(index + offset, 0), visible.count - 1)].id
-                                selection = target
+                                selection.select(target)
                                 focusedItem = target
                                 proxy.scrollTo(target)
                             }
@@ -303,9 +314,12 @@ struct MediaGalleryContent: View {
                     Text(cloud ? "Cloud Shares" : "On this Mac").fixedSize()
                     Image(systemName: "chevron.right").font(.caption2)
                     Text(category.title).lineLimit(1)
-                    if let selected = visible.first(where: { $0.id == selection }) {
+                    if let selected = visible.first(where: { $0.id == selection.single }) {
                         Image(systemName: "chevron.right").font(.caption2)
                         Text(selected.title).lineLimit(1).truncationMode(.middle)
+                    } else if selection.ids.count > 1 {
+                        Image(systemName: "chevron.right").font(.caption2)
+                        Text("\(selection.ids.count) selected").monospacedDigit().fixedSize()
                     }
                     Spacer(minLength: 8)
                     Text("\(visible.count) items").monospacedDigit().fixedSize()
@@ -339,6 +353,16 @@ struct MediaGalleryContent: View {
                     .help("Sort media")
                 }
                 ToolbarItem {
+                    let sources = batchSources(visible)
+                    Button("Batch Resize", systemImage: "photo.stack") { batchResize(sources) }
+                        .disabled(sources.isEmpty)
+                        .help(sources.isEmpty
+                            ? "Select screenshots to resize them together. "
+                                + "Command-click or Shift-click selects more than one."
+                            : "Resize the \(sources.count) selected screenshot"
+                                + (sources.count == 1 ? "" : "s") + " together")
+                }
+                ToolbarItem {
                     Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
                         .help("Refresh media")
                 }
@@ -349,10 +373,13 @@ struct MediaGalleryContent: View {
         .scrollIndicators(.hidden)
         .tint(EditorChrome.accent)
         .onChange(of: category) { _, category in onCategoryChange(category) }
-        .onChange(of: focusedItem) { if let focusedItem { selection = focusedItem } }
-        .onChange(of: visible.map(\.id)) {
-            if !visible.contains(where: { $0.id == selection }) { selection = nil }
+        .onChange(of: focusedItem) {
+            // A click moves focus before its tap gesture runs; only keyboard focus selects here.
+            guard let focusedItem, !selection.ids.contains(focusedItem),
+                  ![.leftMouseDown, .leftMouseUp].contains(NSApp.currentEvent?.type) else { return }
+            selection.select(focusedItem)
         }
+        .onChange(of: visible.map(\.id)) { _, ids in selection.keep(ids) }
     }
 
     private func sidebarRow(_ category: MediaGalleryCategory) -> some View {
@@ -367,9 +394,30 @@ struct MediaGalleryContent: View {
         .accessibilityLabel("\(category.cloud ? "Cloud" : "Local") \(category.title)")
     }
 
-    private func card(_ item: MediaGalleryItem) -> some View {
-        MediaGalleryCard(item: item, cloud: cloud, listView: listView, selected: selection == item.id,
-            onSelect: { selection = item.id; if !listView { focusedItem = item.id } },
+    private func batchSources(_ visible: [MediaGalleryItem]) -> [URL] {
+        MediaGallerySelection.batchSources(visible, ids: selection.ids, id: \.id, source: \.batchResizeSource)
+    }
+
+    private func batchResize(_ sources: [URL]) {
+        guard !sources.isEmpty else { return }
+        BatchResizeWindowController.shared.open(sources: sources, on: NSApp.keyWindow?.screen)
+    }
+
+    private func card(_ item: MediaGalleryItem, visible: [MediaGalleryItem]) -> some View {
+        MediaGalleryCard(item: item, cloud: cloud, listView: listView, selected: selection.ids.contains(item.id),
+            onSelect: {
+                let flags = NSEvent.modifierFlags
+                selection.click(item.id, visible: visible.map(\.id),
+                                command: flags.contains(.command), shift: flags.contains(.shift))
+                if !listView, selection.ids.contains(item.id) { focusedItem = item.id }
+            },
+            batchResize: item.batchResizeSource == nil ? nil : {
+                // A right-click inside the selection resizes all of it; elsewhere only that item.
+                let ids = selection.ids.contains(item.id) ? selection.ids : [item.id]
+                batchResize(MediaGallerySelection.batchSources(visible, ids: ids, id: \.id,
+                                                               source: \.batchResizeSource))
+            },
+            batchResizeCount: selection.ids.contains(item.id) ? batchSources(visible).count : 1,
             onDeleteFailure: { actionMessage = $0 + " Refresh to review remaining items; local files already moved can be restored from Trash." })
     }
 }
@@ -380,6 +428,9 @@ struct MediaGalleryCard: View {
     var listView = false
     var selected = false
     var onSelect: () -> Void = {}
+    /// Sends this item, or the selection it belongs to, to Batch Resize. Nil for videos and missing files.
+    var batchResize: (() -> Void)?
+    var batchResizeCount = 1
     var onDeleteFailure: (String) -> Void = { _ in }
     @State private var thumbnail: NSImage?
     @State private var error: String?
@@ -428,8 +479,10 @@ struct MediaGalleryCard: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture(count: 2, perform: open)
-        .onTapGesture(perform: onSelect)
+        // The list view's Table selects rows natively (Command and Shift included) and opens them
+        // on double-click, so these gestures only run in the icon view.
+        .gesture(TapGesture(count: 2).onEnded { open() }, including: listView ? .subviews : .all)
+        .gesture(TapGesture().onEnded { onSelect() }, including: listView ? .subviews : .all)
         .onKeyPress(.return) { open(); return .handled }
         .onKeyPress(.space) { open(); return .handled }
         .contextMenu { actions }
@@ -492,6 +545,10 @@ struct MediaGalleryCard: View {
             Button("Reveal in Finder", systemImage: "folder") {
                 NSWorkspace.shared.activateFileViewerSelecting([item.previewURL])
             }
+        }
+        if let batchResize {
+            Button(batchResizeCount > 1 ? "Batch Resize \(batchResizeCount) Screenshots…" : "Batch Resize…",
+                   systemImage: "photo.stack", action: batchResize)
         }
         if let url = item.cloudURL {
             Divider()

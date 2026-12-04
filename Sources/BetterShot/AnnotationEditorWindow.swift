@@ -181,17 +181,17 @@ struct AnnotationEditorWindow: View {
 
     private var imageTools: some View {
         HStack(spacing: 4) {
-            Menu {
-                Picker("Aspect Ratio", selection: $model.backgroundSettings.aspectRatio) {
-                    ForEach(AnnotationBackgroundAspectRatio.allCases) { ratio in
-                        Text(ratio.title).tag(ratio)
-                    }
-                }
-            } label: {
-                Label(model.backgroundSettings.aspectRatio.title, systemImage: "aspectratio")
-            }
+            AnnotationCanvasSizeMenu(
+                settings: $model.backgroundSettings,
+                onEditorAction: clearInspectorFocus
+            )
             .fixedSize()
-            .frame(width: 110)
+            .frame(minWidth: 110)
+            .help(
+                "Choose an aspect ratio, an App Store size, or a custom pixel size. "
+                    + "Fit and Fill apply to fixed sizes."
+            )
+            .accessibilityLabel("Canvas size")
 
             Button(action: enterCrop) {
                 Label("Crop", systemImage: "crop").labelStyle(.iconOnly)
@@ -487,12 +487,12 @@ struct AnnotationEditorWindow: View {
             }
         }
         .frame(minWidth: 600, minHeight: 440)
-        .clipped()
+        .clipped().secondImageDropDestination(model, onDrop: clearInspectorFocus)
         .overlay(alignment: .bottomLeading) {
-            // Only inline saves/uploads (which fail with an image already on
-            // screen) land here; a load failure shows the full-canvas state
-            // above instead of stacking a second copy of the same message.
-            if let errorMessage = model.errorMessage, model.previewImage != nil {
+            // Inline save/upload failures and failed image 2 drops (an image is
+            // already on screen) land here; a load failure shows the full-canvas
+            // state above instead of stacking a second copy of the same message.
+            if let errorMessage = model.canvasErrorMessage, model.previewImage != nil {
                 Text(errorMessage)
                     .font(.footnote)
                     .foregroundStyle(.red)
@@ -550,7 +550,8 @@ struct AnnotationEditorWindow: View {
                 let renderedURL = try await AnnotationRenderer.renderToTemporaryFileInBackground(
                     sourceURL: baseURL,
                     shapes: model.shapes,
-                    backgroundSettings: model.backgroundSettings
+                    backgroundSettings: model.backgroundSettings,
+                    comparison: model.comparisonSource
                 )
                 // The clipboard helper keeps a private snapshot for terminals
                 // and apps that paste files, independent of future edits or Save.
@@ -577,6 +578,7 @@ struct AnnotationEditorWindow: View {
         let baseURL = model.baseImageURL ?? sourceURL
         let shapes = model.shapes
         let backgroundSettings = model.backgroundSettings
+        let comparison = model.comparisonSource
         let contentType = ScreenshotFileActions.exportContentType
         isExporting = true
         model.errorMessage = nil
@@ -597,9 +599,8 @@ struct AnnotationEditorWindow: View {
                 defer { isExporting = false }
                 do {
                     try await AnnotationRenderer.renderInBackground(
-                        sourceURL: baseURL,
-                        shapes: shapes,
-                        backgroundSettings: backgroundSettings,
+                        sourceURL: baseURL, shapes: shapes,
+                        backgroundSettings: backgroundSettings, comparison: comparison,
                         destinationURL: destinationURL,
                         contentType: contentType
                     )
@@ -701,7 +702,9 @@ struct AnnotationEditorWindow: View {
         let shapes = model.shapes
         let bindings = model.bindings
         let backgroundSettings = model.backgroundSettings
+        let comparison = model.comparisonSource
         let hasContent = !shapes.isEmpty || backgroundSettings.hasRenderableContent || model.hasImageEdits
+            || comparison != nil
         let hadDocument = ScreenshotHistoryStore.shared.hasEditDocument(for: sourceURL)
 
         // Nothing drawn and nothing previously saved: there is no work to lose.
@@ -713,26 +716,23 @@ struct AnnotationEditorWindow: View {
         let resultURL: URL
         if hasContent {
             let annotatedURL = try await AnnotationRenderer.renderToTemporaryFileInBackground(
-                sourceURL: baseURL,
-                shapes: shapes,
-                backgroundSettings: backgroundSettings
-            )
+                sourceURL: baseURL, shapes: shapes, backgroundSettings: backgroundSettings, comparison: comparison)
             let document = AnnotationDocument(
                 shapes: shapes,
                 bindings: bindings,
                 background: backgroundSettings
             )
+            model.detachCommittedSecondImageSteps()
             resultURL = ScreenshotHistoryStore.shared.commitAnnotations(
-                displayURL: sourceURL,
-                baseURL: baseURL,
-                renderedURL: annotatedURL,
-                document: document
-            )
+                displayURL: sourceURL, baseURL: baseURL, renderedURL: annotatedURL,
+                document: document, comparison: comparison)
             model.sourceURL = resultURL
             model.baseImageURL = ScreenshotHistoryStore.baseImageURL(for: resultURL)
+            model.adoptCommittedComparison(displayURL: resultURL)
         } else if hadDocument {
             // All annotations were cleared on a previously-edited image:
             // restore the untouched original.
+            model.detachCommittedSecondImageSteps()
             resultURL = ScreenshotHistoryStore.shared.removeAnnotations(displayURL: sourceURL)
             model.baseImageURL = resultURL
         } else {

@@ -1,0 +1,14 @@
+Sources/BetterShot/AnnotationDeviceFrame.swift
+Sources/BetterShot/AnnotationDeviceFrameRenderer.swift
+Sources/BetterShot/AnnotationBackgroundLayout.swift
+Sources/BetterShot/AnnotationBackgroundLayout+FixedSize.swift
+Sources/Models/BackgroundStyle.swift
+Sources/Models/CaptureRecord.swift
+Sources/Models/BundledBackgrounds.swift
+Sources/Services/ColorGrade.swift
+Sources/BetterShot/AnnotationBackground.swift
+Sources/BetterShot/AnnotationShadowStyle.swift
+Sources/BetterShot/AnnotationSwatch.swift
+Sources/BetterShot/AnnotationCanvasSizePreset.swift
+Sources/BetterShot/AnnotationEditorHistory.swift
+Sources/BetterShot/AnnotationComparison.swift
