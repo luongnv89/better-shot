@@ -65,7 +65,8 @@ subtitles and teleprompter speech tracking need macOS 26.
 - **Sharing:** copy, save, pin, or drag from the floating preview, browse everything in the
   Media Gallery, and share links through your own Cloudflare R2 bucket.
 - **Batch resize:** resize many images at once to a macOS or iPhone App Store size or a custom
-  size, on a color or gradient background, as PNG copies in a folder you choose. Compare each
+  size, on a color or gradient background, as PNG copies in a folder you choose. Select several
+  screenshots in the Media Gallery and send them to Batch Resize together. Compare each
   original with its resized preview, step through them in a slideshow, and retry any that fail.
 
 Original captures and source recordings are never modified.
