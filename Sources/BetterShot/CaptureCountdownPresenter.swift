@@ -59,7 +59,7 @@ final class CaptureCountdownPresenter {
         panel.hasShadow = false
         panel.level = .statusBar
         panel.ignoresMouseEvents = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        panel.collectionBehavior = CaptureOverlayWindowBehavior.countdown
         panel.contentView = hostingView
         panel.setFrame(NSRect(origin: centeredOrigin(size: size, displayID: displayID), size: size), display: true)
         panel.orderFrontRegardless()

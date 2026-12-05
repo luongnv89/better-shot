@@ -63,12 +63,11 @@ final class RecordingBarPresenter {
         showsRecordingOptions = recordingOptions
         self.displayID = displayID ?? ActiveDisplayResolver.activeDisplayID(preferPointer: false)
         refreshPresentation()
-        // The picker is driven from the keyboard too (Esc), and key events
-        // only reach the panel while BetterShot is the active app. Focus is
-        // handed back when the picker leaves.
+        // The picker is driven from the keyboard too (Esc). The panel is
+        // non-activating, so it takes key focus without activating BetterShot:
+        // activating the app would make macOS leave another app's full-screen
+        // Space for the desktop (#43).
         guard activate else { return }
-        if !NSApp.isActive { previousApp = NSWorkspace.shared.frontmostApplication }
-        NSApp.activate(ignoringOtherApps: true)
         panel?.makeKey()
         warmCameraPreviewIfEnabled()
     }
@@ -243,7 +242,7 @@ final class RecordingBarPresenter {
         panel.isFloatingPanel = true
         panel.isReleasedWhenClosed = false
         panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.collectionBehavior = CaptureOverlayWindowBehavior.overlay
         panel.isMovableByWindowBackground = true
         // The controls track hover themselves so they still highlight while
         // BetterShot is in the background, which is the whole time a recording

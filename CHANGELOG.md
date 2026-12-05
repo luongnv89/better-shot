@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Screenshots and recordings work over full-screen apps.** With an app in macOS full screen, BetterShot's region selector, recording area selector, and capture countdown used to appear on another Space, so you had to leave full screen to capture the app. They now appear over the full-screen app, and the screenshot or recording captures it without leaving full screen. Capturing from the desktop works as before.
 - **The image editor preview cuts the screenshot shadow at the canvas edge.** A shadow pushed past the padding by Shadow X, Shadow Y, or a high Shadow blur used to spill over the editor area around the canvas, though the export cuts it at the canvas edge. The preview now stops it at the edge too, so it matches the export. Camera effects already did this.
 
 ## [0.5.9] - 2026-10-11
