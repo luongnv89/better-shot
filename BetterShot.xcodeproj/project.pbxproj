@@ -214,6 +214,7 @@
 		CB322FB7D761116FFC2AA698 /* Shapes2d.swift in Sources */ = {isa = PBXBuildFile; fileRef = 748342A3B1322ED390C11DB4 /* Shapes2d.swift */; };
 		CC94C27448BB07B81990A8DF /* RecordingRecoveryCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0A1865851DAC294E77669CA /* RecordingRecoveryCoordinator.swift */; };
 		CD703C2110FDB5F74D7B1924 /* Recording3DShot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C315ACDB8155CA8169D8CEFF /* Recording3DShot.swift */; };
+		CD88E46BF02E1BA33B0FD19E /* CaptureOverlayPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE065C7064B8833E63F9921 /* CaptureOverlayPanel.swift */; };
 		CE1AC7D23DD3C75A916B3BFF /* EditorChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79187CE18696A103378D33E6 /* EditorChrome.swift */; };
 		CF4D2BCA924BB91C3A3D5FA9 /* Recording3DAnimation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E04FC14B34231EAA0AD9985 /* Recording3DAnimation.swift */; };
 		CFE6DCC81F16975D9C5571D1 /* AnnotationBackgroundInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 061AE6D677E2E3AB437A6738 /* AnnotationBackgroundInspector.swift */; };
@@ -403,6 +404,7 @@
 		7CF0654C7637C0E5A554F8A7 /* AnnotationBackgroundNoiseViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationBackgroundNoiseViews.swift; sourceTree = "<group>"; };
 		7CF3030FEFF60A9E00ACF22C /* StrokeOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrokeOptions.swift; sourceTree = "<group>"; };
 		7DB9ADF51148B7B593827415 /* CountdownOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountdownOverlay.swift; sourceTree = "<group>"; };
+		7EE065C7064B8833E63F9921 /* CaptureOverlayPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureOverlayPanel.swift; sourceTree = "<group>"; };
 		7EF70A26636084182F39F4BD /* AppWindowPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppWindowPicker.swift; sourceTree = "<group>"; };
 		826D967E7F5D2962EFE34A29 /* AnnotationEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationEditorModel.swift; sourceTree = "<group>"; };
 		8566C51E6448E2BC40BD938A /* ScrollFrameAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollFrameAnalyzer.swift; sourceTree = "<group>"; };
@@ -594,6 +596,7 @@
 			isa = PBXGroup;
 			children = (
 				4B626577BDFABF32D144DC8B /* CaptureOrchestrator.swift */,
+				7EE065C7064B8833E63F9921 /* CaptureOverlayPanel.swift */,
 				50E5CB3F1E6DEC8EF44B6C28 /* CaptureOverlayWindowBehavior.swift */,
 				3E1907B91A013BCA494AB08A /* ColorPickerOverlay.swift */,
 				7DB9ADF51148B7B593827415 /* CountdownOverlay.swift */,
@@ -1084,6 +1087,7 @@
 				37000BC29C1251CAF994FE0F /* CameraRecordingManager.swift in Sources */,
 				752F3C9795A6BE679382C7ED /* CaptureCountdownPresenter.swift in Sources */,
 				FE59D61ABB427B6DFC1D377A /* CaptureOrchestrator.swift in Sources */,
+				CD88E46BF02E1BA33B0FD19E /* CaptureOverlayPanel.swift in Sources */,
 				341B3DD975B1856BFA189559 /* CaptureOverlayWindowBehavior.swift in Sources */,
 				918CF31A69D7A8EB445F4164 /* CaptureRecord.swift in Sources */,
 				8A3678236C5B3E1EDBDDF0E5 /* CaptureURLAction.swift in Sources */,

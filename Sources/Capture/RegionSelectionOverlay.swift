@@ -51,19 +51,7 @@ final class RegionSelectionOverlay {
         let capturesOnRelease = controlScreen != nil || AppPreferences.captureRegionOnRelease
 
         for screen in controlScreen.map({ [$0] }) ?? NSScreen.screens {
-            let window = OverlayWindow(
-                contentRect: screen.frame,
-                styleMask: .borderless,
-                backing: .buffered,
-                defer: false
-            )
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
-            window.hasShadow = false
-            window.ignoresMouseEvents = false
-            window.acceptsMouseMovedEvents = true
-            window.collectionBehavior = CaptureOverlayWindowBehavior.overlay
+            let window = Self.makeOverlayWindow(for: screen)
 
             let previousRegion = (controlScreen == nil && AppPreferences.preselectPreviousRegion ? AppPreferences.lastRegionRect : nil)
                 .flatMap { screen.frame.contains($0) ? RegionGeometry.localRect(global: $0, screenFrame: screen.frame) : nil }
@@ -98,12 +86,25 @@ final class RegionSelectionOverlay {
             selectionViews.append(overlayView)
         }
 
+        // Never activate BetterShot here: see CaptureOverlayPanel (#43).
         if controlScreen == nil {
-            NSApp.activate(ignoringOtherApps: true)
             selectionViews.first(where: \.hasSelection)?.window?.makeKeyAndOrderFront(nil)
         }
         crosshair.push()
         crosshair.set()
+    }
+
+    private static func makeOverlayWindow(for screen: NSScreen) -> NSWindow {
+        let window = CaptureOverlayPanel(contentRect: screen.frame, styleMask: .borderless,
+                                         backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
+        window.hasShadow = false
+        window.ignoresMouseEvents = false
+        window.acceptsMouseMovedEvents = true
+        window.collectionBehavior = CaptureOverlayWindowBehavior.overlay
+        return window
     }
 
     private func finishSelection(rect: CGRect, screen: NSScreen) {
@@ -135,17 +136,6 @@ final class RegionSelectionOverlay {
         }
         overlayWindows.removeAll()
         selectionViews.removeAll()
-    }
-}
-
-// MARK: - Overlay Window (prevents AppKit cursor resets)
-
-private final class OverlayWindow: NSWindow {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
-
-    override func cursorUpdate(with event: NSEvent) {
-        // Swallow cursor updates — we manage the cursor ourselves in SelectionView
     }
 }
 

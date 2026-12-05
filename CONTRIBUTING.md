@@ -160,8 +160,12 @@ stores the chosen area for Capture Previous Region.
 The selector overlays, the capture countdown, and the recording bar take their
 window collection behavior from `CaptureOverlayWindowBehavior`, which includes
 `.fullScreenAuxiliary` so they join an app's native full-screen Space; never use
-`.fullScreenPrimary` there. `Tests/CaptureOverlayWindowBehaviorCheck.swift`
-covers it.
+`.fullScreenPrimary` there. Opening the selector or the capture bar never
+calls `NSApp.activate`: with the Dock icon shown, activating BetterShot makes
+macOS leave the full-screen Space for the desktop. The selector is a
+non-activating `CaptureOverlayPanel` that still takes key focus, and the bar's
+panel is non-activating too. `Tests/CaptureOverlayWindowBehaviorCheck.swift`
+covers the values and the panel.
 `ScreenCapturePermission.isReadyToCapture` runs before every screenshot except
 the color picker, and before recording sources load. Once BetterShot has seen
 Screen Recording access, a later launch that preflights as denied, as a login

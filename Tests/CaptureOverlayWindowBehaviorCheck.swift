@@ -31,6 +31,14 @@ enum CaptureOverlayWindowBehaviorCheck {
                 precondition(target.collectionBehavior == behavior, "AppKit keeps the \(name) behaviour as set")
             }
         }
+        let overlay = CaptureOverlayPanel(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        overlay.isReleasedWhenClosed = false
+        defer { overlay.close() }
+        precondition(overlay.styleMask.contains(.nonactivatingPanel),
+                     "The selector takes focus without activating BetterShot, which would leave a full-screen Space")
+        precondition(overlay.canBecomeKey && !overlay.hidesOnDeactivate && !overlay.becomesKeyOnlyIfNeeded,
+                     "The region selector still receives Esc, Return and Space while another app is active")
+
         print("PASS capture overlay and countdown windows join full-screen Spaces on every display")
     }
 }
