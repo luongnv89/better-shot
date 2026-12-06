@@ -1201,8 +1201,8 @@ struct ShortcutSettingsTab: View {
             SettingsGroup("Access") {
                 SettingsPermissionRow(permission: .accessibility, permissions: permissions)
             } footer: {
-                if permissions.shortcutsNeedRestart {
-                    Text("Access is allowed, but shortcuts aren’t active. Save your work, then quit and reopen BetterShot.")
+                if ShortcutService.shared.tapStatus == .tapUnavailable {
+                    ShortcutsInactiveNotice(permissions: permissions)
                 } else {
                     Text("Existing shortcuts are kept. Additional actions start unassigned. Editor shortcuts take priority over global ones while that editor is open.")
                 }

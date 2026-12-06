@@ -18,6 +18,10 @@ final class ShortcutService {
     }
 
     var isRegistered: Bool { eventTap != nil }
+    /// Observed by Settings, which offers Try Again while the tap is unavailable.
+    private(set) var tapStatus: ShortcutTapStatus = .needsAccessibility
+    @ObservationIgnored private var healthTimer: Timer?
+    private static let healthCheckInterval: TimeInterval = 5
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored nonisolated(unsafe) private var inputSourceObserver: NSObjectProtocol?
@@ -28,6 +32,7 @@ final class ShortcutService {
     func beginRecordingShortcut() {
         recorderCount += 1
         unregisterAll()
+        tapStatus = .paused
     }
 
     func endRecordingShortcut() {
@@ -83,23 +88,30 @@ final class ShortcutService {
     func registerAll() {
         unregisterAll()
 
-        guard !isRecordingShortcut, ProcessInfo.processInfo.environment["BETTERSHOT_TESTING"] != "1" else { return }
-        guard Self.hasAccessibilityPermission else {
-            print("BetterShot: No accessibility permission, skipping event tap registration")
-            return
-        }
-
+        let testing = ProcessInfo.processInfo.environment["BETTERSHOT_TESTING"] == "1"
+        let recording = isRecordingShortcut
+        let trusted = !testing && !recording && Self.hasAccessibilityPermission
         let eventMask: CGEventMask = 1 << CGEventType.keyDown.rawValue
-
-        guard let tap = CGEvent.tapCreate(
+        let created = trusted ? CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: eventMask,
             callback: ShortcutService.eventTapCallback,
             userInfo: nil
-        ) else {
-            print("BetterShot: Failed to create event tap — app may need a restart after granting Accessibility permission")
+        ) : nil
+        tapStatus = .resolve(testing: testing, recording: recording, trusted: trusted, tapCreated: created != nil)
+        if !testing { startHealthCheck() }
+
+        guard let tap = created else {
+            switch tapStatus {
+            case .needsAccessibility:
+                print("BetterShot: No accessibility permission — shortcuts turn on once access is granted")
+            case .tapUnavailable:
+                print("BetterShot: Failed to create event tap — retrying; "
+                      + "a restart may be needed after granting Accessibility permission")
+            default: break
+            }
             return
         }
 
@@ -111,6 +123,30 @@ final class ShortcutService {
         self.runLoopSource = source
         Self.cacheShortcuts()
         print("BetterShot: Event tap registered successfully — keyboard shortcuts active")
+    }
+
+    /// Brings shortcuts back when access is granted later or macOS drops the
+    /// tap. Before #44 only activating BetterShot retried, and the capture bar
+    /// and region selector no longer activate it (#43).
+    private func startHealthCheck() {
+        guard healthTimer == nil else { return }
+        let timer = Timer(timeInterval: Self.healthCheckInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkTapHealth() }
+        }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        healthTimer = timer
+    }
+
+    func checkTapHealth() {
+        let trusted = Self.hasAccessibilityPermission
+        let valid = eventTap.map { CFMachPortIsValid($0) } ?? false
+        let enabled = eventTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
+        switch ShortcutTapStatus.repair(status: tapStatus, trusted: trusted, tapValid: valid, tapEnabled: enabled) {
+        case .none: break
+        case .register: registerAll()
+        case .reenable: if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
+        }
     }
 
     private static func cacheShortcuts() {

@@ -110,7 +110,9 @@ Desktop; change the folder, file names, or automatic saving in
 | Microphone | Voice in recordings |
 | Camera | Camera recording |
 
-If capture or shortcuts still fail after granting access, quit and reopen BetterShot.
+Shortcuts turn on by themselves within a few seconds of granting Accessibility
+access. If capture or shortcuts still fail, choose Try Again in Settings > Shortcuts
+or quit and reopen BetterShot.
 When BetterShot opens at login before macOS applies Screen Recording access, it
 offers to restart itself the first time you capture.
 
