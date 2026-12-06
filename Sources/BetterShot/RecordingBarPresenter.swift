@@ -39,9 +39,6 @@ final class RecordingBarPresenter {
     var barFrameInPanel: CGRect = .zero
 
     @ObservationIgnored private var panel: NSPanel?
-    /// The app that had focus before the picker activated BetterShot, so
-    /// closing the bar (or starting a recording) hands the keyboard back.
-    @ObservationIgnored private var previousApp: NSRunningApplication?
 
     private init() {}
 
@@ -78,11 +75,6 @@ final class RecordingBarPresenter {
         guard mode == .picker, !ScreenRecordingManager.shared.isActive else { return }
         hide()
         await CameraRecordingManager.shared.stopPreview()
-    }
-
-    private func restoreFocus() {
-        previousApp?.activate()
-        previousApp = nil
     }
 
     // MARK: Recording
@@ -123,7 +115,6 @@ final class RecordingBarPresenter {
         let panel = panel ?? makePanel()
         PreviewWindowCaptureExclusion.shared.register(window: panel)
         TeleprompterComposerPresenter.shared.hide()
-        restoreFocus()
 
         let isMorphing = panel.isVisible && isPositioned(panel, onDisplayID: displayID)
         if isMorphing {
@@ -149,15 +140,6 @@ final class RecordingBarPresenter {
         // Next appearance should always start as the picker, and without
         // animating out of a mode nobody can see.
         mode = .picker
-    }
-
-    /// The user backed out of the picker: hide it and give the keyboard
-    /// back. `hide()` alone keeps BetterShot active, which the selection
-    /// overlays that follow it (area recording, region capture) rely on:
-    /// their cursor and Esc only hold while this app is frontmost.
-    func dismiss() {
-        hide()
-        restoreFocus()
     }
 
     // MARK: Geometry
@@ -293,7 +275,7 @@ private final class RecordingBarPanel: NSPanel {
         // Escape backs out of picking a source; it must not abandon a
         // recording that's already running.
         guard RecordingBarPresenter.shared.mode == .picker else { return }
-        RecordingBarPresenter.shared.dismiss()
+        RecordingBarPresenter.shared.hide()
         Task { await CameraRecordingManager.shared.stopPreview() }
     }
 }

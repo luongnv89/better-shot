@@ -100,7 +100,7 @@ struct RecordingPickerControls: View {
             if showsCloseButton {
                 BarActionButton(id: .close, title: "Close", systemImage: "xmark",
                                 accessibility: "Close capture bar — Esc") {
-                    presenter.dismiss()
+                    presenter.hide()
                     Task { await CameraRecordingManager.shared.stopPreview() }
                 }
             }
