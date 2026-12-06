@@ -116,7 +116,8 @@ or quit and reopen BetterShot.
 If shortcuts stay off although BetterShot is turned on under Accessibility, macOS
 saved that access for a different copy of BetterShot (for example one from another
 developer). Remove BetterShot from the Accessibility list with the minus button,
-then add it again. Settings > Shortcuts shows these steps when it happens.
+then add it again. Settings > Shortcuts shows these steps when shortcuts are still
+off about 30 seconds after you ask for access.
 When BetterShot opens at login before macOS applies Screen Recording access, it
 offers to restart itself the first time you capture.
 

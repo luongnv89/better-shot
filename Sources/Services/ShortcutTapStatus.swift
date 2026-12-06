@@ -21,17 +21,32 @@ enum ShortcutTapStatus: Equatable, Sendable {
     enum AccessNotice: Equatable, Sendable {
         /// Access is allowed but macOS refused the tap: offer Try Again.
         case tapUnavailable
-        /// The user asked for access and BetterShot still isn't trusted. macOS
-        /// ties a grant to the app's signature, so a grant made for another
-        /// copy (another team's build with the same bundle ID) shows the
-        /// switch as on in System Settings while this copy stays untrusted.
+        /// The user asked for access and BetterShot is still untrusted after
+        /// `staleGrantAfterChecks` health checks. macOS ties a grant to the
+        /// app's signature, so a grant made for another copy (another team's
+        /// build with the same bundle ID) shows the switch as on in System
+        /// Settings while this copy stays untrusted.
         case staleGrant
     }
 
-    nonisolated static func accessNotice(status: Self, requestedAccess: Bool) -> AccessNotice? {
+    /// Health checks (5 s apart, so about 30 s) BetterShot waits after an
+    /// access request before suggesting a stale grant. A first-time user is
+    /// usually still answering the macOS prompt or finding the switch.
+    nonisolated static let staleGrantAfterChecks = 6
+
+    /// The count after one health check: nil before a request and once access
+    /// is granted, else one more, capped so Settings stops re-rendering.
+    nonisolated static func untrustedChecks(after count: Int?, trusted: Bool) -> Int? {
+        guard let count, !trusted else { return nil }
+        return min(count + 1, staleGrantAfterChecks)
+    }
+
+    /// `untrustedChecksSinceRequest` is nil until the user asks for access.
+    nonisolated static func accessNotice(status: Self, untrustedChecksSinceRequest: Int?) -> AccessNotice? {
         switch status {
         case .tapUnavailable: .tapUnavailable
-        case .needsAccessibility: requestedAccess ? .staleGrant : nil
+        case .needsAccessibility:
+            (untrustedChecksSinceRequest ?? 0) >= staleGrantAfterChecks ? .staleGrant : nil
         case .active, .paused, .testing: nil
         }
     }

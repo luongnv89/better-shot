@@ -20,6 +20,8 @@ final class ShortcutService {
     var isRegistered: Bool { eventTap != nil }
     /// Observed by Settings, which offers Try Again while the tap is unavailable.
     private(set) var tapStatus: ShortcutTapStatus = .needsAccessibility
+    /// Untrusted health checks since the user asked for access (#44).
+    private(set) var untrustedChecksSinceRequest: Int?
     @ObservationIgnored private var healthTimer: Timer?
     private static let healthCheckInterval: TimeInterval = 5
 
@@ -140,6 +142,8 @@ final class ShortcutService {
 
     func checkTapHealth() {
         let trusted = Self.hasAccessibilityPermission
+        untrustedChecksSinceRequest = ShortcutTapStatus.untrustedChecks(after: untrustedChecksSinceRequest,
+                                                                         trusted: trusted)
         let valid = eventTap.map { CFMachPortIsValid($0) } ?? false
         let enabled = eventTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
         switch ShortcutTapStatus.repair(status: tapStatus, trusted: trusted, tapValid: valid, tapEnabled: enabled) {
@@ -147,6 +151,12 @@ final class ShortcutService {
         case .register: registerAll()
         case .reenable: if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
         }
+    }
+
+    /// Starts the stale-grant delay at the first access request, not at launch.
+    func noteAccessibilityRequested() {
+        guard !Self.hasAccessibilityPermission, untrustedChecksSinceRequest == nil else { return }
+        untrustedChecksSinceRequest = 0
     }
 
     private static func cacheShortcuts() {
@@ -228,6 +238,7 @@ final class ShortcutService {
     // MARK: - Accessibility Permission
 
     static func requestAccessibilityPermission() {
+        shared.noteAccessibilityRequested()
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
     }

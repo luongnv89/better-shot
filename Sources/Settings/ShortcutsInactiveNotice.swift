@@ -5,10 +5,12 @@ import SwiftUI
 struct ShortcutsInactiveNotice: View {
     let permissions: OnboardingPermissions
 
-    /// Nil while shortcuts work, or before the user has asked for access.
+    /// Nil while shortcuts work, or until access has stayed off for a while
+    /// after the user asked for it.
     static func notice(for permissions: OnboardingPermissions) -> ShortcutTapStatus.AccessNotice? {
-        ShortcutTapStatus.accessNotice(status: ShortcutService.shared.tapStatus,
-                                       requestedAccess: permissions.attempted.contains(.accessibility))
+        let service = ShortcutService.shared
+        return ShortcutTapStatus.accessNotice(status: service.tapStatus,
+                                              untrustedChecksSinceRequest: service.untrustedChecksSinceRequest)
     }
 
     var body: some View {
@@ -24,8 +26,8 @@ struct ShortcutsInactiveNotice: View {
                 .controlSize(.small)
             }
         case .staleGrant:
-            Text("Shortcuts are still off. If BetterShot is already turned on in "
-                 + "Privacy & Security \u{203A} Accessibility, macOS saved that access for a different copy "
+            Text("Shortcuts are still off. Turn BetterShot on in Privacy & Security \u{203A} Accessibility. "
+                 + "If it’s already on, macOS saved that access for a different copy "
                  + "of BetterShot. Select BetterShot in that list, remove it with the minus button, "
                  + "then add this copy with the plus button and turn it on.")
         case nil:
