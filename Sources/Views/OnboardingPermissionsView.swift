@@ -135,6 +135,7 @@ final class OnboardingPermissions {
         guard ProcessInfo.processInfo.environment["BETTERSHOT_TESTING"] != "1",
               requesting == nil, status(permission) != .restricted else { return }
         attempted.insert(permission)
+        if permission == .accessibility { ShortcutService.shared.noteAccessibilityRequested() }
         settingsError = NSWorkspace.shared.open(permission.settingsURL) ? nil
             : "Couldn’t open settings. Try again, or open System Settings → Privacy & Security → \(permission.title)."
         settingsErrorPermission = settingsError == nil ? nil : permission

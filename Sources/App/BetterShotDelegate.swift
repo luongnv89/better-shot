@@ -41,12 +41,11 @@ final class BetterShotDelegate: NSObject, NSApplicationDelegate {
             await AppUpdater.shared.checkForUpdatesQuietly()
         }
 
-        if ShortcutService.hasAccessibilityPermission {
-            ShortcutService.shared.registerAll()
-
-            if !ShortcutService.shared.isRegistered {
-                Self.promptRestart()
-            }
+        // Without access this only starts the health check that turns
+        // shortcuts on once access is granted (#44).
+        ShortcutService.shared.registerAll()
+        if ShortcutService.shared.tapStatus == .tapUnavailable {
+            Self.promptRestart()
         }
         didFinishLaunching = true
         performPendingURLActions()
@@ -129,10 +128,8 @@ final class BetterShotDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         guard ProcessInfo.processInfo.environment["BETTERSHOT_TESTING"] != "1" else { return }
-        if ShortcutService.hasAccessibilityPermission {
-            if !ShortcutService.shared.isRegistered { ShortcutService.shared.registerAll() }
-        } else {
-            ShortcutService.shared.unregisterAll()
+        if !ShortcutService.hasAccessibilityPermission || !ShortcutService.shared.isRegistered {
+            ShortcutService.shared.registerAll()
         }
     }
 
