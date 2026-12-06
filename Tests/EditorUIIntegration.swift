@@ -1954,7 +1954,7 @@ private func checkEditorWindowInteractions(imageURL: URL, movieURL: URL) async t
         editor?.close()
         tray.closePopover()
         tray.setVisible(false)
-        RecordingBarPresenter.shared.dismiss()
+        RecordingBarPresenter.shared.hide()
         PreviewOverlay.shared.clearAll()
         presenter.onAnnotate = oldAnnotate
         presenter.onEditVideo = oldVideo
