@@ -1201,7 +1201,7 @@ struct ShortcutSettingsTab: View {
             SettingsGroup("Access") {
                 SettingsPermissionRow(permission: .accessibility, permissions: permissions)
             } footer: {
-                if ShortcutService.shared.tapStatus == .tapUnavailable {
+                if ShortcutsInactiveNotice.notice(for: permissions) != nil {
                     ShortcutsInactiveNotice(permissions: permissions)
                 } else {
                     Text("Existing shortcuts are kept. Additional actions start unassigned. Editor shortcuts take priority over global ones while that editor is open.")

@@ -17,6 +17,25 @@ enum ShortcutTapStatus: Equatable, Sendable {
         case none, register, reenable
     }
 
+    /// What Settings > Shortcuts > Access explains under the Accessibility row.
+    enum AccessNotice: Equatable, Sendable {
+        /// Access is allowed but macOS refused the tap: offer Try Again.
+        case tapUnavailable
+        /// The user asked for access and BetterShot still isn't trusted. macOS
+        /// ties a grant to the app's signature, so a grant made for another
+        /// copy (another team's build with the same bundle ID) shows the
+        /// switch as on in System Settings while this copy stays untrusted.
+        case staleGrant
+    }
+
+    nonisolated static func accessNotice(status: Self, requestedAccess: Bool) -> AccessNotice? {
+        switch status {
+        case .tapUnavailable: .tapUnavailable
+        case .needsAccessibility: requestedAccess ? .staleGrant : nil
+        case .active, .paused, .testing: nil
+        }
+    }
+
     nonisolated static func resolve(testing: Bool, recording: Bool, trusted: Bool, tapCreated: Bool) -> Self {
         if testing { return .testing }
         if recording { return .paused }

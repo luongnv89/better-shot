@@ -28,6 +28,16 @@ struct ShortcutTapStatusCheck {
             let expected: Status.Repair = !trusted || !valid ? .register : (enabled ? .none : .reenable)
             precondition(repair(.active) == expected)
         } } }
-        print("ShortcutTapStatusCheck: tap status and self-repair verified")
+        // Settings explains a stale grant only once the user has asked for access
+        // and BetterShot still isn't trusted; a first-time user sees no warning.
+        for requested in bools {
+            let notice = { Status.accessNotice(status: $0, requestedAccess: requested) }
+            precondition(notice(.tapUnavailable) == .tapUnavailable)
+            precondition(notice(.needsAccessibility) == (requested ? .staleGrant : nil))
+            precondition(notice(.active) == nil)
+            precondition(notice(.paused) == nil)
+            precondition(notice(.testing) == nil)
+        }
+        print("ShortcutTapStatusCheck: tap status, self-repair and access notice verified")
     }
 }
