@@ -12,6 +12,22 @@ final class CaptureOverlayPanel: NSPanel {
         becomesKeyOnlyIfNeeded = false
     }
 
+    /// The selector window for one screen. Kept here, and used by
+    /// `RegionSelectionOverlay`, so `CaptureOverlayWindowBehaviorCheck` checks
+    /// the window the selector really opens.
+    static func makeSelectorWindow(frame: NSRect) -> CaptureOverlayPanel {
+        let window = CaptureOverlayPanel(contentRect: frame, styleMask: .borderless,
+                                         backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
+        window.hasShadow = false
+        window.ignoresMouseEvents = false
+        window.acceptsMouseMovedEvents = true
+        window.collectionBehavior = CaptureOverlayWindowBehavior.overlay
+        return window
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 

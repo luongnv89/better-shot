@@ -31,14 +31,43 @@ enum CaptureOverlayWindowBehaviorCheck {
                 precondition(target.collectionBehavior == behavior, "AppKit keeps the \(name) behaviour as set")
             }
         }
-        let overlay = CaptureOverlayPanel(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        let overlay = CaptureOverlayPanel.makeSelectorWindow(frame: frame)
         overlay.isReleasedWhenClosed = false
         defer { overlay.close() }
+        precondition(overlay.collectionBehavior == CaptureOverlayWindowBehavior.overlay,
+                     "The selector window uses the shared overlay behaviour")
         precondition(overlay.styleMask.contains(.nonactivatingPanel),
                      "The selector takes focus without activating BetterShot, which would leave a full-screen Space")
         precondition(overlay.canBecomeKey && !overlay.hidesOnDeactivate && !overlay.becomesKeyOnlyIfNeeded,
                      "The region selector still receives Esc, Return and Space while another app is active")
 
+        checkCallSites()
+
         print("PASS capture overlay and countdown windows join full-screen Spaces on every display")
+    }
+
+    /// The call sites must use the checked window and never activate BetterShot:
+    /// activating the app makes macOS leave a full-screen Space (#43).
+    private static func checkCallSites() {
+        let selector = source("Sources/Capture/RegionSelectionOverlay.swift")
+        precondition(selector.contains("CaptureOverlayPanel.makeSelectorWindow("),
+                     "RegionSelectionOverlay opens the checked selector window")
+        precondition(!selector.contains(".fullScreenPrimary"), "The selector never keeps out of full-screen Spaces")
+        precondition(!selector.contains("NSApp.activate"), "Opening the selector never activates BetterShot")
+
+        let presenter = source("Sources/BetterShot/RecordingBarPresenter.swift")
+        guard let start = presenter.range(of: "func showPicker(") else {
+            preconditionFailure("RecordingBarPresenter.showPicker exists")
+        }
+        let rest = presenter[start.upperBound...]
+        let showPicker = rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)]
+        precondition(!showPicker.contains("NSApp.activate"), "Opening the capture bar never activates BetterShot")
+    }
+
+    private static func source(_ path: String) -> String {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+            preconditionFailure("Run from the repository root: \(path) is unreadable")
+        }
+        return text
     }
 }

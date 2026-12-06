@@ -51,7 +51,7 @@ final class RegionSelectionOverlay {
         let capturesOnRelease = controlScreen != nil || AppPreferences.captureRegionOnRelease
 
         for screen in controlScreen.map({ [$0] }) ?? NSScreen.screens {
-            let window = Self.makeOverlayWindow(for: screen)
+            let window = CaptureOverlayPanel.makeSelectorWindow(frame: screen.frame)
 
             let previousRegion = (controlScreen == nil && AppPreferences.preselectPreviousRegion ? AppPreferences.lastRegionRect : nil)
                 .flatMap { screen.frame.contains($0) ? RegionGeometry.localRect(global: $0, screenFrame: screen.frame) : nil }
@@ -92,19 +92,6 @@ final class RegionSelectionOverlay {
         }
         crosshair.push()
         crosshair.set()
-    }
-
-    private static func makeOverlayWindow(for screen: NSScreen) -> NSWindow {
-        let window = CaptureOverlayPanel(contentRect: screen.frame, styleMask: .borderless,
-                                         backing: .buffered, defer: false)
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
-        window.hasShadow = false
-        window.ignoresMouseEvents = false
-        window.acceptsMouseMovedEvents = true
-        window.collectionBehavior = CaptureOverlayWindowBehavior.overlay
-        return window
     }
 
     private func finishSelection(rect: CGRect, screen: NSScreen) {
