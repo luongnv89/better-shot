@@ -1636,9 +1636,9 @@ private func checkShortcutCustomization(defaults: UserDefaults) {
     }
     precondition(service.effectiveShortcut(for: .previousRegion) == .defaultPreviousRegion)
     for taken in [false, true] {
-        let suiteName = "BetterShot-previous-region-" + UUID().uuidString
-        let migrationDefaults = UserDefaults(suiteName: suiteName)!
-        defer { migrationDefaults.removePersistentDomain(forName: suiteName) }
+        // In memory: a UserDefaults suite leaves a plist in ~/Library/Preferences
+        // on every run, even after removePersistentDomain.
+        let migrationDefaults = InMemoryDefaults()
         if taken, let data = try? JSONEncoder().encode(ShortcutService.Shortcut.defaultPreviousRegion) {
             migrationDefaults.set(data, forKey: "bs_hotkey_\(ShortcutService.Action.window.rawValue)")
         }
