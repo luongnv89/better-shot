@@ -16,6 +16,7 @@ ScreenCaptureKit, AVFoundation). Preserve current UI and behavior unless the tas
 - All commit hooks: `pre-commit run --all-files` (pre-push also runs `scripts/run-checks.sh`).
 - New logic check: add `Tests/<Name>Check.swift` plus an optional `Tests/<Name>Check.sources` listing
   the production files it compiles; `scripts/run-checks.sh` picks it up.
+- Before committing, follow `.agents/skills/verify/SKILL.md`
 
 ## Constraints
 - Never: push to, open a PR against, or file an issue on upstream `KartikLabhshetwar/better-shot`.
