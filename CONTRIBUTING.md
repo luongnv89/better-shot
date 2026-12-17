@@ -508,6 +508,20 @@ changes never select, so moving the VoiceOver cursor keeps a multi-selection. Th
 Batch Resize sends the selected screenshots with a local file (`batchResizeSource`) in
 display order to `BatchResizeWindowController.open(sources:on:)`; videos and cloud-only
 items are skipped.
+Sizes and the list preview (#47) live in `MediaGalleryLayout` (Foundation-only, checked by
+`Tests/MediaGalleryLayoutCheck.swift`). `MediaGalleryIconSize` sets each icon size's artwork,
+decode size (320 px or more), and column count; the grid lays out that count and both arrow-key
+handlers step by it, so never use an adaptive column there. `MediaGalleryPreviewLayout` puts the
+preview beside the list only when whole default file names still fit (`MediaGalleryListColumns`) and
+its image is at least `besideImageMinimum` (360 pt) wide, the widest the image below the list gets, so
+widening the window never shrinks the preview. `MediaGalleryWindowSize` opens the window at 1240 × 740 pt,
+the preview beside the list, shrunk to the screen's visible frame; the minimum stays 780 × 560 pt.
+`MediaGalleryPreviewPane` follows `selection.single`, decodes off the main actor, and shows a
+loaded image only for the item it belongs to. Its dimensions and duration are read from the
+previewed file, since an edit or export can differ from the stored capture; the stored values
+stand in only for items without a local file, and nothing is fetched from the cloud.
+`MediaGallery` alone reads and writes the kept view and size (`AppPreferences`);
+`MediaGalleryContent` takes them as arguments and reports changes through callbacks.
 Gallery and Settings use resizable native navigation columns.
 
 `ShortcutRecorderField` uses a native search-field bezel, focus ring, and inline
@@ -641,7 +655,7 @@ This builds unsigned Debug in `.build/tests` with testability enabled, runs
 Keychain credentials. `Tests/run-exports.sh` names each run's program
 `ExportIntegration-<pid>`, which gives its `UserDefaults.standard` a private
 domain that the runner deletes afterwards, so overlapping runs in other worktrees
-cannot rewrite its save folder or dismiss delay. The separate test build directory keeps unsigned tests from replacing
+cannot rewrite its save folder or dismiss delay. `MediaGalleryPreviewIntegration-<pid>` works the same way. The separate test build directory keeps unsigned tests from replacing
 a running signed dev app and invalidating its Screen Recording permission. Quit the dev
 app before rebuilding its `.build` bundle. Always use the runners; never substitute production
 credentials to make a test pass.
@@ -685,6 +699,7 @@ with `make test` when production code changes.
 | The device-frame picker: MacBook display padding and background in exports and both previews, the saved frame, presets, and undo order (also writes renders and inspector snapshots to `.build/device-frame-picker-snapshots`) | `BETTERSHOT_CHECK_DEVICE_FRAME_PICKER=1 bash Tests/run-exports.sh` |
 | Two-image layouts: side by side and stacked placement, split, gap and swap in exports, both previews, and the editor canvas, the cache key, the companion file, the sidecar, undo order, and image 2 from recent captures, the gallery, and drops (also writes renders, inspector, and gallery picker snapshots to `.build/image-comparison-snapshots`) | `BETTERSHOT_CHECK_COMPARISON=1 bash Tests/run-exports.sh` |
 | Video compositing and encoded exports | `BETTERSHOT_CHECK_VIDEO_EXPORTS=1 bash Tests/run-exports.sh` |
+| Larger gallery items: icon sizes and columns, the list view's large preview of screenshots and videos, details from the previewed file, and the kept view and size (also writes snapshots to `.build/gallery-snapshots`) | `BETTERSHOT_CHECK_GALLERY=1 bash Tests/run-exports.sh` |
 | Displayed Gallery and Settings windows | `BETTERSHOT_CHECK_LIBRARY_WINDOWS=1 bash Tests/run-exports.sh` |
 | Editor focus, full screen, and tray handoff | `BETTERSHOT_CHECK_EDITOR_WINDOWS=1 bash Tests/run-exports.sh` |
 | Actual SwiftUI editor scenes, automatic/manual full screen | `BETTERSHOT_CHECK_EDITOR_SCENES=1 bash Tests/run-exports.sh` |

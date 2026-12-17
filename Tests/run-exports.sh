@@ -4,8 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$(mktemp -d)"
 program="ExportIntegration-$$"
+gallery_program="MediaGalleryPreviewIntegration-$$"
 check_pid=""
-trap '[[ -z "$check_pid" ]] || kill -9 "$check_pid" >/dev/null 2>&1 || true; rm -rf "$out"; defaults delete "$program" >/dev/null 2>&1 || true; rm -f "$HOME/Library/Preferences/$program.plist"' EXIT
+trap '[[ -z "$check_pid" ]] || kill -9 "$check_pid" >/dev/null 2>&1 || true; rm -rf "$out"; for domain in "$program" "$gallery_program"; do defaults delete "$domain" >/dev/null 2>&1 || true; rm -f "$HOME/Library/Preferences/$domain.plist"; done' EXIT
 arch="$(uname -m)"
 configuration="${BETTERSHOT_BUILD_CONFIGURATION:-Debug}"
 derived="${BETTERSHOT_DERIVED_DATA:-.build/tests}"
@@ -173,6 +174,21 @@ if [[ "${BETTERSHOT_CHECK_COMPARISON:-0}" == "1" ]]; then
     image_comparison
     exit 0
 fi
+# Its own program name gives the view and size it saves a private defaults domain, deleted on exit.
+# It opens the whole gallery, so a private home keeps the user's real recordings out of it.
+gallery_previews() {
+    swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
+        -I "$derived/Build/Products/$configuration" Tests/MediaGalleryPreviewIntegration.swift \
+        Tests/MediaGalleryRendering.swift Tests/MovieWriting.swift \
+        "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
+        -o "$out/$gallery_program"
+    mkdir -p "$out/home"
+    CFFIXED_USER_HOME="$out/home" run_check "$out/$gallery_program"
+}
+if [[ "${BETTERSHOT_CHECK_GALLERY:-0}" == "1" ]]; then
+    gallery_previews
+    exit 0
+fi
 if [[ "${BETTERSHOT_CHECK_EDITOR_SCENES:-0}" == "1" ]]; then
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/EditorSceneIntegration.swift \
@@ -201,3 +217,4 @@ device_frame_picker
 batch_resize
 batch_window
 image_comparison
+gallery_previews

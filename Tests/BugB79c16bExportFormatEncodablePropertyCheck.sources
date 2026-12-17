@@ -1,5 +1,6 @@
 Sources/Models/AppPreferences.swift
 Sources/Models/OverlayLayout.swift
+Sources/Settings/MediaGalleryLayout.swift
 Sources/Models/BackgroundStyle.swift
 Sources/Models/CaptureRecord.swift
 Sources/Models/BundledBackgrounds.swift

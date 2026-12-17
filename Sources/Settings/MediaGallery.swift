@@ -13,6 +13,8 @@ struct MediaGalleryItem: Identifiable {
     var captureIDs: [UUID] = []
     var deletionURLs: [URL] = []
     var modifiedAt: Date?
+    var storedPixelSize: CGSize?
+    var storedDuration: Double?
 
     var previewURL: URL {
         RecordingSession.isSessionDirectory(editorURL)
@@ -49,7 +51,9 @@ struct MediaGalleryItem: Identifiable {
                 editorURL: session?.directoryURL ?? (local == item.url ? item.editorURL : local),
                 cloudURL: cloudLink(item.cloudURL), historyID: item.id,
                 deletionURLs: localFiles(for: item.url, kind: item.isVideo ? .recording : .screenshot),
-                modifiedAt: item.updatedAt))
+                modifiedAt: item.updatedAt,
+                storedPixelSize: knownSize(width: item.pixelWidth, height: item.pixelHeight),
+                storedDuration: item.duration))
             representedPaths[item.url.standardizedFileURL.path] = result.count - 1
             if let source = item.sourceCapturePath {
                 representedPaths[URL(fileURLWithPath: source).standardizedFileURL.path] = result.count - 1
@@ -81,7 +85,8 @@ struct MediaGalleryItem: Identifiable {
                     ? ScreenshotHistoryStore.shared.editorURL(for: display)
                     : ScreenshotHistoryStore.shared.annotationEditorURL(for: display),
                 cloudURL: cloudLink(record.shareURL), captureIDs: [record.id], deletionURLs: files,
-                modifiedAt: try? display.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate))
+                modifiedAt: try? display.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                storedPixelSize: knownSize(width: record.pixelWidth, height: record.pixelHeight)))
         }
         for project in projects where representedPaths[project.session.screenURL.standardizedFileURL.path] == nil {
             result.append(Self(id: project.id.path, title: project.displayName,
@@ -128,13 +133,12 @@ final class MediaGalleryWindowController: NSWindowController, NSWindowDelegate {
             window.toolbarStyle = .unified
             window.titlebarAppearsTransparent = true
             window.title = MediaGalleryCategory.all.title
-            window.setContentSize(NSSize(width: 1080, height: 740))
-            window.minSize = NSSize(width: 780, height: 560)
+            window.setContentSize(MediaGalleryWindowSize.preferred)
+            window.minSize = MediaGalleryWindowSize.minimum
             window.isReleasedWhenClosed = false
             window.delegate = self
             if let screen = screen ?? NSScreen.main {
-                window.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - window.frame.width / 2,
-                    y: screen.visibleFrame.midY - window.frame.height / 2))
+                window.setFrame(MediaGalleryWindowSize.frame(in: screen.visibleFrame), display: false)
             }
             self.window = window
             AppActivationPolicy.enter()
@@ -155,7 +159,11 @@ struct MediaGallery: View {
     var body: some View {
         MediaGalleryContent(items: MediaGalleryItem.collect(history: HistoryStore.shared,
             edits: ScreenshotHistoryStore.shared.items, projects: RecordingProjectStore.shared.projects),
-            refresh: refresh, onCategoryChange: onCategoryChange)
+            refresh: refresh, onCategoryChange: onCategoryChange,
+            onListViewChange: { AppPreferences.mediaGalleryViewMode = $0 ? .list : .icons },
+            onIconSizeChange: { AppPreferences.mediaGalleryIconSize = $0 },
+            listView: AppPreferences.mediaGalleryViewMode == .list,
+            iconSize: AppPreferences.mediaGalleryIconSize)
             .task { refresh() }
     }
 
@@ -199,7 +207,10 @@ struct MediaGalleryContent: View {
     let items: [MediaGalleryItem]
     var refresh: () -> Void = {}
     var onCategoryChange: (MediaGalleryCategory) -> Void = { _ in }
+    var onListViewChange: (Bool) -> Void = { _ in }
+    var onIconSizeChange: (MediaGalleryIconSize) -> Void = { _ in }
     @State var listView = false
+    @State var iconSize = MediaGalleryIconSize.small
     @State var category = MediaGalleryCategory.all
     private var cloud: Bool { category.cloud }
     @State private var search = ""
@@ -250,35 +261,25 @@ struct MediaGalleryContent: View {
                             : "Try another name or media type."))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if listView {
-                    Table(visible, selection: $selection.ids, sortOrder: $sortOrder) {
-                        TableColumn("Name", value: \.title) { item in
-                            card(item, visible: visible)
+                    GeometryReader { geometry in
+                        let layout = MediaGalleryPreviewLayout(available: geometry.size)
+                        let stack = layout.isBeside
+                            ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                        stack {
+                            table(visible)
+                            Divider()
+                            MediaGalleryPreviewPane(item: visible.first { $0.id == selection.single },
+                                                    selectedCount: selection.ids.count, layout: layout)
                         }
-                        .width(min: 160, ideal: 200, max: .infinity)
-                        TableColumn("Date Created", value: \.createdAt) { item in
-                            Text(item.createdAt.formatted(date: .abbreviated, time: .omitted))
-                                .foregroundStyle(.secondary)
-                                .help(item.createdAt.formatted(date: .complete, time: .standard))
-                        }
-                        .width(140)
-                        TableColumn("Kind", value: \.kindLabel)
-                            .width(76)
-                    }
-                    .tableStyle(.inset(alternatesRowBackgrounds: true))
-                    .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
-                        guard let item = visible.first(where: { ids.contains($0.id) }) else { return }
-                        actionMessage = item.open(cloud: cloud)
-                    })
-                    .onKeyPress(keys: [.return, .space]) { _ in
-                        guard let item = visible.first(where: { $0.id == selection.single }) else { return .ignored }
-                        actionMessage = item.open(cloud: cloud)
-                        return .handled
                     }
                 } else {
                     GeometryReader { geometry in
+                        let columns = iconSize.columnCount(width: geometry.size.width)
+                        let columnSpacing = MediaGalleryIconSize.columnSpacing
                         ScrollViewReader { proxy in
                             ScrollView {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 16)], spacing: 24) {
+                                LazyVGrid(columns: Array(repeating: GridItem(spacing: columnSpacing), count: columns),
+                                          spacing: 24) {
                                     ForEach(visible) { item in
                                         card(item, visible: visible)
                                             .focusable()
@@ -287,10 +288,9 @@ struct MediaGalleryContent: View {
                                             .id(item.id)
                                     }
                                 }
-                                .padding(24)
+                                .padding(MediaGalleryIconSize.gridPadding)
                             }
                             .onMoveCommand { direction in
-                                let columns = max(1, Int((geometry.size.width - 48 + 16) / 128))
                                 let offset: Int
                                 switch direction {
                                 case .left: offset = -1
@@ -306,7 +306,6 @@ struct MediaGalleryContent: View {
                             // onMoveCommand never sees, so the key press extends the selection here.
                             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                                 guard press.modifiers.contains(.shift) else { return .ignored }
-                                let columns = max(1, Int((geometry.size.width - 48 + 16) / 128))
                                 let offset: Int
                                 switch press.key {
                                 case .leftArrow: offset = -1
@@ -351,6 +350,19 @@ struct MediaGalleryContent: View {
                     .pickerStyle(.segmented).labelStyle(.iconOnly)
                     .help("Gallery view")
                 }
+                if !listView {
+                    ToolbarItem {
+                        Menu {
+                            Picker("Icon Size", selection: $iconSize) {
+                                ForEach(MediaGalleryIconSize.allCases, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.inline)
+                        } label: {
+                            Label("Icon Size", systemImage: "square.resize")
+                        }
+                        .help("Icon size")
+                    }
+                }
                 ToolbarItem {
                     Menu {
                         Picker("Sort", selection: $sortOrder) {
@@ -385,6 +397,8 @@ struct MediaGalleryContent: View {
         .scrollIndicators(.hidden)
         .tint(EditorChrome.accent)
         .onChange(of: category) { _, category in onCategoryChange(category) }
+        .onChange(of: listView) { _, listView in onListViewChange(listView) }
+        .onChange(of: iconSize) { _, iconSize in onIconSizeChange(iconSize) }
         .onChange(of: focusedItem) {
             // A click moves focus before its tap gesture runs; only keyboard focus selects here.
             // VoiceOver moves focus with its cursor, which would collapse a multi-selection, so
@@ -430,7 +444,8 @@ struct MediaGalleryContent: View {
     }
 
     private func card(_ item: MediaGalleryItem, visible: [MediaGalleryItem]) -> some View {
-        MediaGalleryCard(item: item, cloud: cloud, listView: listView, selected: selection.ids.contains(item.id),
+        MediaGalleryCard(item: item, cloud: cloud, listView: listView, iconSize: listView ? .small : iconSize,
+            selected: selection.ids.contains(item.id),
             onSelect: {
                 let flags = NSEvent.modifierFlags
                 selection.click(item.id, visible: visible.map(\.id),
@@ -452,10 +467,40 @@ struct MediaGalleryContent: View {
     }
 }
 
+private extension MediaGalleryContent {
+    func table(_ visible: [MediaGalleryItem]) -> some View {
+        Table(visible, selection: $selection.ids, sortOrder: $sortOrder) {
+            TableColumn("Name", value: \.title) { item in
+                card(item, visible: visible)
+            }
+            .width(min: 160, ideal: 200, max: .infinity)
+            TableColumn("Date Created", value: \.createdAt) { item in
+                Text(item.createdAt.formatted(date: .abbreviated, time: .omitted))
+                    .foregroundStyle(.secondary)
+                    .help(item.createdAt.formatted(date: .complete, time: .standard))
+            }
+            .width(MediaGalleryListColumns.date)
+            TableColumn("Kind", value: \.kindLabel)
+                .width(MediaGalleryListColumns.kind)
+        }
+        .tableStyle(.inset(alternatesRowBackgrounds: true))
+        .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
+            guard let item = visible.first(where: { ids.contains($0.id) }) else { return }
+            actionMessage = item.open(cloud: cloud)
+        })
+        .onKeyPress(keys: [.return, .space]) { _ in
+            guard let item = visible.first(where: { $0.id == selection.single }) else { return .ignored }
+            actionMessage = item.open(cloud: cloud)
+            return .handled
+        }
+    }
+}
+
 struct MediaGalleryCard: View {
     let item: MediaGalleryItem
     let cloud: Bool
     var listView = false
+    var iconSize = MediaGalleryIconSize.small
     var selected = false
     var onSelect: () -> Void = {}
     /// Adds this item to the selection or removes it, for VoiceOver's Add to Selection action.
@@ -477,15 +522,14 @@ struct MediaGalleryCard: View {
                 HStack(spacing: 12) {
                     artwork.frame(width: 24, height: 24)
                     Text(item.title).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     actionMenu
                 }
                 .padding(.vertical, 3)
             } else {
                 artwork
-                    .frame(width: 64, height: 64)
+                    .frame(width: iconSize.artwork, height: iconSize.artwork)
                     .padding(10)
-                    .frame(height: 84)
                     .background(selected ? Color.primary.opacity(0.09) : .clear,
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay(alignment: .topTrailing) {
@@ -539,10 +583,11 @@ struct MediaGalleryCard: View {
                 ? "The shared copy of “\(item.title)” will be permanently deleted and its link will stop working. Local files stay on your Mac."
                 : "“\(item.title)” and its local source and edit files will move to Trash. Close its editor first. Existing cloud shares stay online.")
         }
-        .task(id: [item.previewURL.path, String(describing: item.modifiedAt)]) {
+        .task(id: item.fileKey + ["\(iconSize.decodeSize)"]) {
             let source = HistoryStore.ThumbnailSource(url: item.previewURL, kind: item.kind)
+            let maxSize = iconSize.decodeSize
             let decoded = await Task.detached(priority: .utility) {
-                HistoryStore.decodeThumbnail(source, maxSize: 320)
+                HistoryStore.decodeThumbnail(source, maxSize: maxSize)
             }.value
             guard !Task.isCancelled else { return }
             thumbnail = decoded
@@ -556,13 +601,13 @@ struct MediaGalleryCard: View {
                     .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
             } else {
                 Image(systemName: item.kind == .recording ? "video" : "photo")
-                    .font(.system(size: listView ? 24 : 40)).foregroundStyle(.secondary)
+                    .font(.system(size: listView ? 24 : iconSize.artwork * 0.625)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if item.kind == .recording {
                 Image(systemName: "play.circle.fill")
                     .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
-                    .font(.system(size: listView ? 12 : 18)).padding(2)
+                    .font(.system(size: listView ? 12 : max(18, iconSize.artwork * 0.14))).padding(2)
             }
         }
     }
