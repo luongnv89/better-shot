@@ -39,7 +39,7 @@ stable prefix is graded.
 | F24 | Onboarding first run | `OnboardingStateCheck` | read its line | `PASS OnboardingStateCheck: Onboarding: first-run-only, existing-user migration, step resume, dismissal, preference preservation, and downgrade checks passed` | no | Tests/OnboardingStateCheck.swift:40 |
 | F25 | Updater trust | `UpdaterTrustCheck` | read its line | `PASS UpdaterTrustCheck: UpdaterTrustCheck: release URLs pinned to this repo, and only this team's signature installs` | no | Tests/UpdaterTrustCheck.swift:43 |
 | F26 | SF Symbols exist on macOS 14 | `SFSymbolsCheck` (scripts/check-sf-symbols.py) | read its line | `PASS SFSymbolsCheck: ` | no | scripts/run-checks.sh:30-31, AGENTS.md (Platform) |
-| F31 | Gallery icon sizes and list preview | `MediaGalleryLayoutCheck` | read its line | `PASS MediaGalleryLayoutCheck: gallery layout: stored choices, columns per icon size, decode sizes, preview beside or below, details of similar captures` | no | Tests/MediaGalleryLayoutCheck.swift:16-17, README.md:67-70 |
+| F31 | Gallery icon sizes and list preview | `MediaGalleryLayoutCheck` | read its line | `PASS MediaGalleryLayoutCheck: gallery layout: stored choices, columns per icon size, decode sizes, preview beside or below, details of similar captures` | no | Tests/MediaGalleryLayoutCheck.swift:17-18, README.md:67-70 |
 
 ## Full (run only when asked: "verify full")
 
@@ -50,13 +50,13 @@ logic or rendering changes.
 
 | ID | Feature | How to reach | Action | Expected result | Mutates | Source |
 |---|---|---|---|---|---|---|
-| F29 | Full suite: Debug build, standalone, editor and export integration checks | `make test` | run | exit 0 | no (`BETTERSHOT_TESTING=1` storage) | Makefile:92-97, CONTRIBUTING.md:642-658 |
+| F29 | Full suite: Debug build, standalone, editor and export integration checks | `make test` | run | exit 0 | no (`BETTERSHOT_TESTING=1` storage) | Makefile:92-97, CONTRIBUTING.md:645-661 |
 | F30 | Unsigned Release build, as CI | `make release` | run | exit 0 and `.build/Build/Products/Release/BetterShot.app` exists | no | Makefile:57-66, .github/workflows/build.yml:37-43 |
 
 ## Not driven
 
 - F27 Launch the app and its menu bar icon — not driven: launching uses the real `com.bettershot.app` defaults domain
-  (project.yml:46), an unsigned build can break the signed app's Screen Recording access (CONTRIBUTING.md:655-657),
+  (project.yml:46), an unsigned build can break the signed app's Screen Recording access (CONTRIBUTING.md:658-660),
   and no desktop UI driver is available. Check manually.
 - F28 Live `⌘⇧4` region capture and the other global shortcuts — not driven: needs Accessibility and Screen Recording
-  and interactive selection; offscreen checks cannot prove them (CONTRIBUTING.md:716-718, README.md:88-100).
+  and interactive selection; offscreen checks cannot prove them (CONTRIBUTING.md:719-721, README.md:88-100).
