@@ -175,13 +175,15 @@ if [[ "${BETTERSHOT_CHECK_COMPARISON:-0}" == "1" ]]; then
     exit 0
 fi
 # Its own program name gives the view and size it saves a private defaults domain, deleted on exit.
+# It opens the whole gallery, so a private home keeps the user's real recordings out of it.
 gallery_previews() {
     swiftc -parse-as-library -module-cache-path .build/ExportCheckModules \
         -I "$derived/Build/Products/$configuration" Tests/MediaGalleryPreviewIntegration.swift \
         Tests/MediaGalleryRendering.swift Tests/MovieWriting.swift \
         "${objects[@]}" "$derived/Build/Products/$configuration/DockProgress.o" \
         -o "$out/$gallery_program"
-    run_check "$out/$gallery_program"
+    mkdir -p "$out/home"
+    CFFIXED_USER_HOME="$out/home" run_check "$out/$gallery_program"
 }
 if [[ "${BETTERSHOT_CHECK_GALLERY:-0}" == "1" ]]; then
     gallery_previews

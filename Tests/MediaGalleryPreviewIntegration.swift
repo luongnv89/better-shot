@@ -29,6 +29,7 @@ struct MediaGalleryPreviewIntegration {
         setbuf(stdout, nil)
         precondition(ProcessInfo.processInfo.environment["BETTERSHOT_TESTING"] == "1",
                      "Run through Tests/run-exports.sh")
+        precondition(RecordingSessionStore.allSessions().isEmpty, "the gallery must not open the user's recordings")
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
