@@ -2,8 +2,9 @@ import Foundation
 
 /// Media Gallery sizes and details (#47): the icon view's columns match what SwiftUI's
 /// adaptive grid produced at every size, thumbnails decode sharply but no larger than
-/// needed, the list view's preview stays large without squeezing the list, the details
-/// tell similar captures apart, and unknown stored choices fall back to the defaults.
+/// needed, the list view's preview stays large without squeezing the list, the window
+/// opens wide enough for it but on screen, the details tell similar captures apart, and
+/// unknown stored choices fall back to the defaults.
 @main
 enum MediaGalleryLayoutCheck {
     static func main() {
@@ -11,6 +12,7 @@ enum MediaGalleryLayoutCheck {
         checkColumns()
         checkDecodeSizes()
         checkPreviewLayout()
+        checkWindowSize()
         checkDetails()
         print("gallery layout: stored choices, columns per icon size, decode sizes, preview beside or below, "
               + "details of similar captures")
@@ -30,7 +32,7 @@ enum MediaGalleryLayoutCheck {
     }
 
     /// Counts measured from a rendered `LazyVGrid` with `.adaptive(minimum:)` columns at each width:
-    /// the narrowest and default 780 pt window, its widest list, the default window, and a wide one.
+    /// the narrowest 780 pt window, its widest list, a 1080 pt window, and a wide one.
     static func checkColumns() {
         let widths: [CGFloat] = [520, 570, 600, 870, 1390]
         let measured: [(MediaGalleryIconSize, [Int])] = [
@@ -75,8 +77,11 @@ enum MediaGalleryLayoutCheck {
                     precondition(nameColumn - 82 >= 244, "a default file name is shown whole: \(name)")
                     precondition(min(layout.image.width, layout.image.height) > MediaGalleryIconSize.extraLarge.artwork,
                                  "the preview is larger than the largest icon: \(name)")
+                    precondition(layout.image.width >= 360, "the preview beside the list is never small: \(name)")
                 } else {
                     precondition(height - layout.pane.height >= 200, "the list keeps its rows: \(name)")
+                    precondition(layout.image.width > MediaGalleryIconSize.extraLarge.artwork,
+                                 "the preview below the list is wider than the largest icon: \(name)")
                 }
                 precondition(layout.image.width >= 192 && layout.image.height >= 150,
                              "the preview is at least three times the 64 pt icons: \(name)")
@@ -84,19 +89,29 @@ enum MediaGalleryLayoutCheck {
                              && layout.image.height + 32 <= layout.pane.height, "the image fits the pane: \(name)")
                 precondition(layout.decodeSize >= 2 * max(layout.image.width, layout.image.height)
                              && layout.decodeSize <= 1280, "sharp, but bounded: \(name)")
+                // Widening the window never makes the preview narrower, so moving it beside the list
+                // never swaps a large stacked preview for a small one.
+                let narrower = MediaGalleryPreviewLayout(available: CGSize(width: width - 1, height: height))
+                precondition(layout.image.width >= narrower.image.width,
+                             "a wider window keeps the preview at least as wide: \(name)")
             }
         }
         // 119 pt is "30 de ago. de 2028", the longest abbreviated date in common locales; "Screenshot" is 69 pt.
         precondition(MediaGalleryListColumns.date >= 119 && MediaGalleryListColumns.kind >= 69,
                      "dates and kinds are never cut")
-        // 780 pt, the narrowest window, leaves 520 to 600 pt beside the sidebar; 1080 pt, the default, about 870.
-        let widths: [(CGFloat, Bool)] = [(520, false), (600, false), (858, false), (859, true), (870, true)]
+        // Beside the 210 pt sidebar, 780 pt, the narrowest window, leaves 520 to 600 pt; a 1080 pt window
+        // about 870; and 1240 pt, the default, about 1030.
+        let widths: [(CGFloat, Bool)] = [(520, false), (600, false), (870, false), (986, false), (987, true),
+                                         (1030, true)]
         for (width, beside) in widths {
             precondition(MediaGalleryPreviewLayout(available: CGSize(width: width, height: 600)).isBeside == beside,
                          "\(width)")
         }
-        let usual = MediaGalleryPreviewLayout(available: CGSize(width: 870, height: 650)).image
-        precondition(usual.width >= 240, "the preview stays clearly larger than a 200 pt icon by default: \(usual)")
+        for width: CGFloat in [1028, 1030] {
+            let usual = MediaGalleryPreviewLayout(available: CGSize(width: width, height: 650))
+            precondition(usual.isBeside && usual.image.width >= 398 && usual.image.height >= usual.image.width * 9 / 16,
+                         "the default window shows a 16:9 preview about 400 pt wide beside the list: \(usual)")
+        }
         // GeometryReader reports a zero size before the first real one.
         for width: CGFloat in [0, 1, 10, 31, 32, 33, 900] {
             for height: CGFloat in [0, 1, 10, 100] {
@@ -105,6 +120,30 @@ enum MediaGalleryLayoutCheck {
                     precondition(side >= 0 && side.isFinite, "no negative frame at \(width) × \(height): \(layout)")
                 }
             }
+        }
+    }
+
+    static func checkWindowSize() {
+        let (preferred, minimum) = (MediaGalleryWindowSize.preferred, MediaGalleryWindowSize.minimum)
+        precondition(preferred.width == 1240 && preferred.height == 740, "the gallery opens at 1240 × 740")
+        precondition(minimum.width == 780 && minimum.height == 560, "the narrowest gallery is unchanged")
+        // Visible frames of a laptop, a screen to its left, a small one above it, and one a little narrower.
+        let screens = [
+            CGRect(origin: CGPoint(x: 0, y: 25), size: CGSize(width: 1512, height: 920)),
+            CGRect(origin: CGPoint(x: -1280, y: 0), size: CGSize(width: 1280, height: 777)),
+            CGRect(origin: CGPoint(x: 1512, y: 982), size: CGSize(width: 1024, height: 700)),
+            CGRect(origin: CGPoint(x: 0, y: 0), size: CGSize(width: 1239.5, height: 900))
+        ]
+        for visible in screens {
+            let frame = MediaGalleryWindowSize.frame(in: visible)
+            let (left, bottom) = (frame.origin.x - visible.origin.x, frame.origin.y - visible.origin.y)
+            let right = visible.size.width - left - frame.size.width
+            let top = visible.size.height - bottom - frame.size.height
+            precondition(min(left, bottom, right, top) >= 0, "the window opens on screen: \(frame) in \(visible)")
+            precondition(abs(left - right) <= 1 && abs(bottom - top) <= 1, "the window opens centered: \(frame)")
+            precondition(frame.size.width == min(1240, visible.size.width.rounded(.down))
+                         && frame.size.height == min(740, visible.size.height.rounded(.down)),
+                         "the window is as large as fits, up to 1240 × 740: \(frame) in \(visible)")
         }
     }
 

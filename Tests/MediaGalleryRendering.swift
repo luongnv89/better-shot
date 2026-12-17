@@ -105,7 +105,7 @@ final class Rendered {
         window = NSWindow(contentViewController: NSHostingController(rootView: gallery))
         window.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 1080, height: 740))
+        window.setContentSize(MediaGalleryWindowSize.preferred)
         hosting.layoutSubtreeIfNeeded()
     }
 

@@ -73,12 +73,32 @@ nonisolated enum MediaGalleryListColumns {
     static let listWidth = wholeName + date + kind + tableInsets
 }
 
-/// Where the list view's preview goes: beside the list when the list still shows whole default
-/// file names, below it in a narrower window.
+/// The Media Gallery window's opening size: wide enough by default for the list view's preview to
+/// sit beside whole default file names.
+nonisolated enum MediaGalleryWindowSize {
+    static let preferred = CGSize(width: 1240, height: 740)
+    static let minimum = CGSize(width: 780, height: 560)
+
+    /// The preferred size, shrunk to a screen's visible frame and centered in it, so the window never
+    /// opens partly off-screen.
+    static func frame(in visible: CGRect) -> CGRect {
+        let size = CGSize(width: min(preferred.width, visible.size.width).rounded(.down),
+                          height: min(preferred.height, visible.size.height).rounded(.down))
+        let origin = CGPoint(x: (visible.origin.x + (visible.size.width - size.width) / 2).rounded(.down),
+                             y: (visible.origin.y + (visible.size.height - size.height) / 2).rounded(.down))
+        return CGRect(origin: origin, size: size)
+    }
+}
+
+/// Where the list view's preview goes: beside the list when its image is at least as wide as the
+/// stacked layout's and the list still shows whole default file names, below the list otherwise.
 nonisolated struct MediaGalleryPreviewLayout: Sendable {
     static let padding: CGFloat = 16
+    /// The narrowest image beside the list and the widest one below it, so widening the window never
+    /// swaps a large stacked preview for a small one beside the list.
+    static let besideImageMinimum: CGFloat = 360
     private static let divider: CGFloat = 1
-    private static let paneWidth: ClosedRange<CGFloat> = 264...520
+    private static let paneWidth: ClosedRange<CGFloat> = (besideImageMinimum + 2 * padding)...520
     private static let paneHeight: ClosedRange<CGFloat> = 200...280
 
     let isBeside: Bool
@@ -88,18 +108,18 @@ nonisolated struct MediaGalleryPreviewLayout: Sendable {
 
     init(available: CGSize) {
         let room = available.width - MediaGalleryListColumns.listWidth - Self.divider
-        isBeside = room >= Self.paneWidth.lowerBound
+        let besideWidth = min((available.width * 0.42).clamped(to: Self.paneWidth), room).rounded(.down)
+        // GeometryReader first reports a zero size, which must not make a negative frame.
+        let stackedImageWidth = max(0, min(available.width / 2 - Self.padding, Self.besideImageMinimum).rounded(.down))
+        isBeside = besideWidth - 2 * Self.padding >= max(stackedImageWidth, Self.besideImageMinimum)
         if isBeside {
-            let width = min((available.width * 0.42).clamped(to: Self.paneWidth), room).rounded(.down)
-            let imageWidth = width - 2 * Self.padding
-            pane = CGSize(width: width, height: available.height)
+            let imageWidth = besideWidth - 2 * Self.padding
+            pane = CGSize(width: besideWidth, height: available.height)
             image = CGSize(width: imageWidth, height: min(imageWidth * 0.9, available.height * 0.55).rounded(.down))
         } else {
             let height = (available.height * 0.45).clamped(to: Self.paneHeight).rounded(.down)
             pane = CGSize(width: available.width, height: height)
-            // GeometryReader first reports a zero size, which must not make a negative frame.
-            image = CGSize(width: max(0, (available.width / 2 - Self.padding).rounded(.down)),
-                           height: height - 2 * Self.padding)
+            image = CGSize(width: stackedImageWidth, height: height - 2 * Self.padding)
         }
     }
 

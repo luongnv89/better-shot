@@ -133,13 +133,12 @@ final class MediaGalleryWindowController: NSWindowController, NSWindowDelegate {
             window.toolbarStyle = .unified
             window.titlebarAppearsTransparent = true
             window.title = MediaGalleryCategory.all.title
-            window.setContentSize(NSSize(width: 1080, height: 740))
-            window.minSize = NSSize(width: 780, height: 560)
+            window.setContentSize(MediaGalleryWindowSize.preferred)
+            window.minSize = MediaGalleryWindowSize.minimum
             window.isReleasedWhenClosed = false
             window.delegate = self
             if let screen = screen ?? NSScreen.main {
-                window.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - window.frame.width / 2,
-                    y: screen.visibleFrame.midY - window.frame.height / 2))
+                window.setFrame(MediaGalleryWindowSize.frame(in: screen.visibleFrame), display: false)
             }
             self.window = window
             AppActivationPolicy.enter()

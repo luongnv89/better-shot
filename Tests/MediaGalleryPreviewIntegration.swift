@@ -53,7 +53,8 @@ struct MediaGalleryPreviewIntegration {
         try await checkTellingApart(fixtures)
         try await checkPaneStates(fixtures)
         try await checkKeptChoices(fixtures)
-        print("PASS gallery previews: icon sizes and columns, large screenshot and video preview at 780 and 1080 pt, "
+        print("PASS gallery previews: icon sizes and columns, "
+              + "large screenshot and video preview at 780, 1080, and 1240 pt, "
               + "details from the previewed file, similar captures told apart, no stale preview, "
               + "view and size kept in a new gallery")
     }
@@ -95,12 +96,14 @@ struct MediaGalleryPreviewIntegration {
         let items = [item("Recording 2026-09-09 at 12.20.00.mov", fixtures.video, .recording),
                      item("Screenshot 2026-09-09 at 12.19.59.png", fixtures.screenshot, date: date - 1)]
         for scheme in [ColorScheme.light, .dark] {
-            for width: CGFloat in [780, 1080] {
+            // Below the list at 780 and 1080 pt; beside it in the 1240 pt default window.
+            for width: CGFloat in [780, 1080, 1240] {
                 let view = Rendered(MediaGalleryContent(items: items, listView: true), width: width, scheme: scheme)
                 let table = try await view.wait(for: "the list") { _ in view.table }
-                let pane = width == 780
-                    ? CGRect(x: view.detail.minX, y: 340, width: view.detail.width, height: 310)
-                    : CGRect(x: 630, y: 0, width: 450, height: 650)
+                let beside = width == MediaGalleryWindowSize.preferred.width
+                let pane = beside
+                    ? CGRect(x: 790, y: 0, width: 450, height: 650)
+                    : CGRect(x: view.detail.minX, y: 340, width: view.detail.width, height: 310)
                 precondition(view.picture().bounds(of: .magenta, in: pane) == nil, "nothing is selected yet")
                 for (row, kind) in ["video", "screenshot"].enumerated() {
                     table.selectRowIndexes([row], byExtendingSelection: false)
@@ -111,6 +114,8 @@ struct MediaGalleryPreviewIntegration {
                                  "a \(kind) preview is at least three times a 64 pt icon: \(preview)")
                     precondition(abs(preview.width / preview.height - 16 / 9) < 0.05,
                                  "the whole \(kind) is shown, not clipped: \(preview)")
+                    precondition(!beside || preview.width >= 390,
+                                 "in the default window, a \(kind) preview beside the list is about 400 pt wide")
                     try view.snapshot("list-\(kind)-\(Int(width))-\(scheme)")
                     table.deselectAll(nil)
                     _ = try await view.wait(for: "an empty preview") {

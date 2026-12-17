@@ -512,7 +512,10 @@ Sizes and the list preview (#47) live in `MediaGalleryLayout` (Foundation-only, 
 `Tests/MediaGalleryLayoutCheck.swift`). `MediaGalleryIconSize` sets each icon size's artwork,
 decode size (320 px or more), and column count; the grid lays out that count and both arrow-key
 handlers step by it, so never use an adaptive column there. `MediaGalleryPreviewLayout` puts the
-preview beside the list when whole default file names still fit (`MediaGalleryListColumns`), else below.
+preview beside the list only when whole default file names still fit (`MediaGalleryListColumns`) and
+its image is at least `besideImageMinimum` (360 pt) wide, the widest the image below the list gets, so
+widening the window never shrinks the preview. `MediaGalleryWindowSize` opens the window at 1240 × 740 pt,
+the preview beside the list, shrunk to the screen's visible frame; the minimum stays 780 × 560 pt.
 `MediaGalleryPreviewPane` follows `selection.single`, decodes off the main actor, and shows a
 loaded image only for the item it belongs to. Its dimensions and duration are read from the
 previewed file, since an edit or export can differ from the stored capture; the stored values
