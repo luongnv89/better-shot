@@ -9,6 +9,7 @@ SHELL := /bin/bash -o pipefail
 #   make build        — Debug build
 #   make release      — Release build
 #   make run          — Build and launch (debug)
+#   make install      — Release build, signed with your certificate, into ~/Applications
 #   make dmg          — Create unsigned DMG for local testing
 #   make clean        — Remove build artifacts
 #   make lint         — Swift compiler warnings check
@@ -31,7 +32,7 @@ MIN_OS      := $(shell python3 -c "import json; print(json.load(open('version.js
 DMG_NAME     = BetterShot-$(VERSION).dmg
 DMG_DIR      = release
 
-.PHONY: generate build release run dmg clean lint test test-build version ship help
+.PHONY: generate build release run install dmg clean lint test test-build version ship help
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -70,6 +71,9 @@ run: build ## Build and launch (debug)
 	@pkill -x BetterShot 2>/dev/null || true
 	@sleep 1
 	@open -n "$(abspath $(APP_DEBUG))"
+
+install: release ## Sign the Release build with your certificate and install it in ~/Applications
+	@bash scripts/install-local.sh "$(APP_RELEASE)"
 
 dmg: release ## Create unsigned DMG for local testing
 	@bash scripts/create-dmg.sh "$(APP_RELEASE)" "$(DMG_DIR)/$(DMG_NAME)"

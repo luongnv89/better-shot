@@ -36,6 +36,7 @@ scripts/
 /scripts/*
 !/scripts/run-checks.sh
 !/scripts/create-dmg.sh
+!/scripts/install-local.sh
 !/scripts/dmg-background.swift
 !/scripts/generate-cap-3d-reference.py
 !/scripts/check-sf-symbols.py

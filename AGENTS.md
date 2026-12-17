@@ -8,6 +8,8 @@ ScreenCaptureKit, AVFoundation). Preserve current UI and behavior unless the tas
   (`project.yml` is the source; `BetterShot.xcodeproj` is generated).
 - Build like CI (unsigned Release): `make release`. `make build`/`make run` use the maintainer's
   signing, and `make run` kills the running app.
+- Update the installed app (`~/Applications`) only with `make install`, and only when asked: it quits the
+  running app. Copying a `make release` build there drops its macOS permissions and global shortcuts.
 - Standalone checks only (~90 s): `bash scripts/run-checks.sh`
 - Full suite (Debug build + standalone + editor/export checks): `make test`
 - Focused integration checks after `make test`: `BETTERSHOT_CHECK_<AREA>=1 bash Tests/run-exports.sh`

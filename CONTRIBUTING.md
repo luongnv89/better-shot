@@ -88,6 +88,7 @@ Run these from the repository root:
 | `make release` | Build unsigned Release, as CI does |
 | `make build` | Build Debug with configured signing |
 | `make run` | Build Debug, stop the running BetterShot process, and launch the new app |
+| `make install` | Build Release, sign it with your certificate, and install it in `~/Applications` |
 | `make test` | Build unsigned Debug and run standalone, editor, and export checks |
 | `make test-build` | Clean and build unsigned Release |
 | `make clean` | Remove build artifacts |
@@ -96,6 +97,15 @@ Run these from the repository root:
 **Finish active captures and save your work before `make run`**: it terminates the
 running app. `make lint` can display compiler diagnostics, but its recipe can
 mask a failed build; use a real build or `make test` as the gate.
+
+To use your own build every day, install it with `make install` instead of copying
+the `make release` app. macOS ties Accessibility, Screen Recording, and other
+permissions to the app's signature. `make release` is ad hoc signed, so its signature
+changes with every build and global shortcuts stop working after each update.
+`make install` signs with the Apple Development certificate in your keychain, replaces
+the whole app, and reopens it if it was running. It asks BetterShot to quit first and
+installs nothing if it stays open. Set `SIGN_IDENTITY` to choose another certificate
+(keep using the same one) or `INSTALL_DIR` to install elsewhere.
 
 ## Code map
 
