@@ -480,9 +480,9 @@ private extension MediaGalleryContent {
                     .foregroundStyle(.secondary)
                     .help(item.createdAt.formatted(date: .complete, time: .standard))
             }
-            .width(140)
+            .width(MediaGalleryListColumns.date)
             TableColumn("Kind", value: \.kindLabel)
-                .width(76)
+                .width(MediaGalleryListColumns.kind)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: true))
         .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
@@ -523,7 +523,7 @@ struct MediaGalleryCard: View {
                 HStack(spacing: 12) {
                     artwork.frame(width: 24, height: 24)
                     Text(item.title).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     actionMenu
                 }
                 .padding(.vertical, 3)

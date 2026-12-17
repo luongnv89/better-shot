@@ -60,12 +60,25 @@ nonisolated enum MediaGalleryIconSize: String, CaseIterable, Sendable {
     }
 }
 
-/// Where the list view's preview goes: beside the list when the list keeps the width its columns
-/// need, below it in a narrower window.
+/// The list view's column widths, shared by its table and the preview's placement.
+nonisolated enum MediaGalleryListColumns {
+    /// The longest abbreviated date in common locales is 119 pt, in Brazilian Portuguese.
+    static let date: CGFloat = 121
+    static let kind: CGFloat = 76
+    /// Shows a whole default file name (244 pt at most) after its icon and before its actions menu.
+    static let wholeName: CGFloat = 331
+    /// The table's own margins and column spacing.
+    private static let tableInsets: CGFloat = 66
+
+    static let listWidth = wholeName + date + kind + tableInsets
+}
+
+/// Where the list view's preview goes: beside the list when the list still shows whole default
+/// file names, below it in a narrower window.
 nonisolated struct MediaGalleryPreviewLayout: Sendable {
     static let padding: CGFloat = 16
-    private static let narrowestList: CGFloat = 420
-    private static let paneWidth: ClosedRange<CGFloat> = 280...520
+    private static let divider: CGFloat = 1
+    private static let paneWidth: ClosedRange<CGFloat> = 264...520
     private static let paneHeight: ClosedRange<CGFloat> = 200...280
 
     let isBeside: Bool
@@ -74,17 +87,18 @@ nonisolated struct MediaGalleryPreviewLayout: Sendable {
     let image: CGSize
 
     init(available: CGSize) {
-        let room = available.width - Self.narrowestList
+        let room = available.width - MediaGalleryListColumns.listWidth - Self.divider
         isBeside = room >= Self.paneWidth.lowerBound
         if isBeside {
             let width = min((available.width * 0.42).clamped(to: Self.paneWidth), room).rounded(.down)
             let imageWidth = width - 2 * Self.padding
             pane = CGSize(width: width, height: available.height)
-            image = CGSize(width: imageWidth, height: min(imageWidth * 0.75, available.height * 0.55).rounded(.down))
+            image = CGSize(width: imageWidth, height: min(imageWidth * 0.9, available.height * 0.55).rounded(.down))
         } else {
             let height = (available.height * 0.45).clamped(to: Self.paneHeight).rounded(.down)
             pane = CGSize(width: available.width, height: height)
-            image = CGSize(width: (available.width / 2 - Self.padding).rounded(.down),
+            // GeometryReader first reports a zero size, which must not make a negative frame.
+            image = CGSize(width: max(0, (available.width / 2 - Self.padding).rounded(.down)),
                            height: height - 2 * Self.padding)
         }
     }

@@ -66,10 +66,18 @@ enum MediaGalleryLayoutCheck {
             for height: CGFloat in [440, 660, 1000] {
                 let layout = MediaGalleryPreviewLayout(available: CGSize(width: width, height: height))
                 let name = "\(width) × \(height)"
-                let list = layout.isBeside
-                    ? CGSize(width: width - layout.pane.width, height: height)
-                    : CGSize(width: width, height: height - layout.pane.height)
-                precondition(list.width >= 420 && list.height >= 200, "the list keeps its columns and rows: \(name)")
+                if layout.isBeside {
+                    // Measured in the rendered list: a 1 pt divider, 66 pt of table margins and column spacing,
+                    // and 82 pt of icon, actions menu, and gaps in the Name column. The widest default name,
+                    // BetterShot_2028-04-04-08-48-48.png, is 244 pt of 13 pt system text.
+                    let nameColumn = width - layout.pane.width - 1 - 66
+                        - MediaGalleryListColumns.date - MediaGalleryListColumns.kind
+                    precondition(nameColumn - 82 >= 244, "a default file name is shown whole: \(name)")
+                    precondition(min(layout.image.width, layout.image.height) > MediaGalleryIconSize.extraLarge.artwork,
+                                 "the preview is larger than the largest icon: \(name)")
+                } else {
+                    precondition(height - layout.pane.height >= 200, "the list keeps its rows: \(name)")
+                }
                 precondition(layout.image.width >= 192 && layout.image.height >= 150,
                              "the preview is at least three times the 64 pt icons: \(name)")
                 precondition(layout.image.width + 32 <= layout.pane.width
@@ -78,11 +86,25 @@ enum MediaGalleryLayoutCheck {
                              && layout.decodeSize <= 1280, "sharp, but bounded: \(name)")
             }
         }
+        // 119 pt is "30 de ago. de 2028", the longest abbreviated date in common locales; "Screenshot" is 69 pt.
+        precondition(MediaGalleryListColumns.date >= 119 && MediaGalleryListColumns.kind >= 69,
+                     "dates and kinds are never cut")
         // 780 pt, the narrowest window, leaves 520 to 600 pt beside the sidebar; 1080 pt, the default, about 870.
-        let widths: [(CGFloat, Bool)] = [(520, false), (600, false), (699, false), (700, true), (870, true)]
+        let widths: [(CGFloat, Bool)] = [(520, false), (600, false), (858, false), (859, true), (870, true)]
         for (width, beside) in widths {
             precondition(MediaGalleryPreviewLayout(available: CGSize(width: width, height: 600)).isBeside == beside,
                          "\(width)")
+        }
+        let usual = MediaGalleryPreviewLayout(available: CGSize(width: 870, height: 650)).image
+        precondition(usual.width >= 240, "the preview stays clearly larger than a 200 pt icon by default: \(usual)")
+        // GeometryReader reports a zero size before the first real one.
+        for width: CGFloat in [0, 1, 10, 31, 32, 33, 900] {
+            for height: CGFloat in [0, 1, 10, 100] {
+                let layout = MediaGalleryPreviewLayout(available: CGSize(width: width, height: height))
+                for side in [layout.pane.width, layout.pane.height, layout.image.width, layout.image.height] {
+                    precondition(side >= 0 && side.isFinite, "no negative frame at \(width) × \(height): \(layout)")
+                }
+            }
         }
     }
 
