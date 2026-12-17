@@ -29,6 +29,8 @@ enum AppPreferences {
     private static let freezeScreenDuringRegionCaptureKey = "bs_freezeScreenDuringRegionCapture"
     static let nativeRegionSelectorKey = "bs_nativeRegionSelector"
     static let preselectPreviousRegionKey = "bs_preselectPreviousRegion"
+    private static let mediaGalleryViewModeKey = "bs_mediaGalleryViewMode"
+    private static let mediaGalleryIconSizeKey = "bs_mediaGalleryIconSize"
 
     // MARK: - Appearance
     static var appearance: AppAppearance {
@@ -274,6 +276,17 @@ enum AppPreferences {
     static var historyRetentionLimit: Int {
         get { UserDefaults.standard.object(forKey: historyRetentionKey) as? Int ?? 100 }
         set { UserDefaults.standard.set(newValue, forKey: historyRetentionKey) }
+    }
+
+    // MARK: - Media Gallery
+    static var mediaGalleryViewMode: MediaGalleryViewMode {
+        get { MediaGalleryViewMode(stored: UserDefaults.standard.string(forKey: mediaGalleryViewModeKey)) }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: mediaGalleryViewModeKey) }
+    }
+
+    static var mediaGalleryIconSize: MediaGalleryIconSize {
+        get { MediaGalleryIconSize(stored: UserDefaults.standard.string(forKey: mediaGalleryIconSizeKey)) }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: mediaGalleryIconSizeKey) }
     }
 
     // MARK: - Default Beautifier Config

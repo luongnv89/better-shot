@@ -92,7 +92,7 @@ final class HistoryStore {
         saveRecords()
     }
 
-    private static func pixelSize(of url: URL, kind: CaptureKind) -> (width: Int, height: Int) {
+    nonisolated static func pixelSize(of url: URL, kind: CaptureKind) -> (width: Int, height: Int) {
         if kind == .recording {
             let asset = AVURLAsset(url: url)
             guard let track = asset.tracks(withMediaType: .video).first else { return (0, 0) }
